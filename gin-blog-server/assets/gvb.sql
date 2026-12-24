@@ -131,10 +131,10 @@ CREATE TABLE `config`  (
 -- Records of config
 -- ----------------------------
 INSERT INTO `config` VALUES (1, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.029', '', 'website_avatar', 'https://foruda.gitee.com/avatar/1677041571085433939/5221991_szluyu99_1614389421.png', '网站头像');
-INSERT INTO `config` VALUES (2, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.033', '', 'website_name', '阵雨的个人博客', '网站名称');
-INSERT INTO `config` VALUES (3, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.027', '', 'website_author', '阵雨', '网站作者');
+INSERT INTO `config` VALUES (2, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.033', '', 'website_name', 'Flandern 的博客', '网站名称');
+INSERT INTO `config` VALUES (3, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.027', '', 'website_author', 'Flandern', '网站作者');
 INSERT INTO `config` VALUES (4, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.023', '', 'website_intro', '往事随风而去', '网站介绍');
-INSERT INTO `config` VALUES (5, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.038', '', 'website_notice', '欢迎来到阵雨的个人博客，项目还在开发中...', '网站公告');
+INSERT INTO `config` VALUES (5, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.038', '', 'website_notice', '欢迎来到 Flandern 的博客！', '网站公告');
 INSERT INTO `config` VALUES (6, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.031', '', 'website_createtime', '2023-12-27 22:40:22', '网站创建日期');
 INSERT INTO `config` VALUES (7, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.011', '', 'website_record', '粤ICP备2021032312号', '网站备案号');
 INSERT INTO `config` VALUES (8, '2023-12-27 22:40:22.813', '2023-12-27 23:01:35.008', '', 'qq', '123456789', 'QQ');

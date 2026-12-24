@@ -91,7 +91,7 @@ export const router = createRouter({
 })
 
 router.afterEach((to) => {
-  document.title = `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE}`
+  document.title = `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE ?? 'Flandern 的博客'}`
 })
 
 NProgress.configure({ showSpinner: false })
