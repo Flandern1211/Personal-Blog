@@ -1,0 +1,229 @@
+# CD：push main 自动部署，或 workflow_dispatch 手动触发（由 owner 决定首次上线时机）。
+#
+# 流程：
+#   1. build：go vet/test/build + 前台/后台构建，产物打包为 release-bundle artifact
+#   2. deploy：SSH 上传 → 备份当前二进制与 dist → 替换 → systemctl restart flandern-blog
+#              → 本机健康检查 127.0.0.1:8084/api/front/home → runner 检查三个公开地址
+#   3. 失败回滚：本机健康失败在远端脚本内自动回滚；公开地址检查失败由 runner 触发远端回滚
+#
+# 不触碰：服务器 service/configs/config.yml、service/assets、public/uploaded、nginx 配置。
+# 首次部署前需人工备份 MySQL flandern_blog（DbAutoMigrate=true，重启可能改表结构），步骤见 PR 说明。
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  GO_VERSION: '1.24.x'
+  NODE_VERSION: '20'
+
+jobs:
+  build:
+    name: Build release artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: gin-blog-server/go.sum
+
+      # 部署门禁：测试不过不构建、不部署
+      - name: Backend checks (vet + test)
+        working-directory: gin-blog-server
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Build backend (linux/amd64)
+        working-directory: gin-blog-server
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p ../build-output/backend
+          go build -trimpath -ldflags '-s -w' -o ../build-output/backend/flandern_blog ./cmd
+          ls -lh ../build-output/backend/flandern_blog
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: |
+            gin-blog-front/pnpm-lock.yaml
+            gin-blog-admin/pnpm-lock.yaml
+
+      - name: Build frontend
+        working-directory: gin-blog-front
+        env:
+          VITE_API: /api
+          VITE_BACKEND_URL: ''
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          mkdir -p ../build-output/front
+          cp -a dist ../build-output/front/dist
+
+      - name: Build admin
+        working-directory: gin-blog-admin
+        env:
+          VITE_PUBLIC_PATH: /admin
+          VITE_BASE_API: /api
+          VITE_SERVER_URL: ''
+          VITE_TITLE: Flandern 的博客后台
+          VITE_BACK_ROUTER: 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          mkdir -p ../build-output/admin
+          cp -a dist ../build-output/admin/dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: build-output/
+          retention-days: 7
+
+  deploy:
+    name: Deploy to production
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 可用仓库 Variables 覆盖；未设置时使用下列线上默认值
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/home/flandern/blog' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://blog.flandern.net' }}
+      ADMIN_URL: ${{ vars.ADMIN_URL || 'https://admin.blog.flandern.net' }}
+      LOCAL_HEALTH_URL: ${{ vars.LOCAL_HEALTH_URL || 'http://127.0.0.1:8084/api/front/home' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+          path: build-output
+
+      - name: Check required secrets are present
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          echo "SSH_HOST set: $([ -n "$SSH_HOST" ] && echo true || echo false)"
+          echo "SSH_USERNAME set: $([ -n "$SSH_USERNAME" ] && echo true || echo false)"
+          echo "SSH_PRIVATE_KEY set: $([ -n "$SSH_PRIVATE_KEY" ] && echo true || echo false)"
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USERNAME" ] || [ -z "$SSH_PRIVATE_KEY" ]; then
+            echo "::error::Missing required secrets: SSH_HOST / SSH_USERNAME / SSH_PRIVATE_KEY"
+            exit 1
+          fi
+
+      - name: Configure SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 600 ~/.ssh/known_hosts
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            echo "::error::Unable to establish SSH host key (set SSH_KNOWN_HOSTS secret or check network)"
+            exit 1
+          fi
+
+      - name: Package release bundle
+        id: pkg
+        run: |
+          TS="$(date -u +%Y%m%d-%H%M%S)"
+          echo "ts=$TS" >> "$GITHUB_OUTPUT"
+          mkdir -p release/backend release/front-dist release/admin-dist
+          cp build-output/backend/flandern_blog release/backend/flandern_blog
+          cp -a build-output/front/dist/. release/front-dist/
+          cp -a build-output/admin/dist/. release/admin-dist/
+          tar -czf "release-$TS.tgz" -C release .
+          ls -lh "release-$TS.tgz"
+
+      - name: Upload release to server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+        run: |
+          TS="${{ steps.pkg.outputs.ts }}"
+          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" \
+            -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "release-$TS.tgz" "$SSH_USERNAME@$SSH_HOST:/tmp/blog-release-$TS.tgz"
+
+      # 远端脚本负责：备份 → 替换二进制与 dist → 重启 → 本机健康检查；失败时自行回滚
+      - name: Deploy (backup, swap, restart, local health)
+        id: deploy
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+        run: |
+          TS="${{ steps.pkg.outputs.ts }}"
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" \
+            -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$SSH_USERNAME@$SSH_HOST" \
+            "bash -s -- deploy '$DEPLOY_PATH' '$TS' '/tmp/blog-release-$TS.tgz' '$LOCAL_HEALTH_URL'" \
+            < .github/scripts/deploy.sh
+
+      - name: Verify public endpoints
+        run: |
+          check() {
+            local url="$1" attempt code=""
+            for attempt in $(seq 1 15); do
+              code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$url" 2>/dev/null || true)"
+              if [ "$code" = "200" ]; then
+                echo "$url -> 200 (attempt $attempt)"
+                return 0
+              fi
+              echo "$url -> ${code:-no-response} (attempt $attempt/15)"
+              sleep 4
+            done
+            return 1
+          }
+          check "$SITE_URL"
+          check "$ADMIN_URL"
+          check "$SITE_URL/api/front/home"
+
+      # 仅当部署成功但公开检查失败时触发（部署步骤自身失败已在远端回滚）
+      - name: Rollback on public health check failure
+        if: failure() && steps.deploy.outcome == 'success' && steps.pkg.outputs.ts != ''
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+        run: |
+          TS="${{ steps.pkg.outputs.ts }}"
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" \
+            -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$SSH_USERNAME@$SSH_HOST" \
+            "bash -s -- rollback '$DEPLOY_PATH' '$TS' '$LOCAL_HEALTH_URL'" \
+            < .github/scripts/deploy.sh
+
+      - name: Clean up SSH key
+        if: always()
+        run: |
+          rm -f ~/.ssh/deploy_key "release-${{ steps.pkg.outputs.ts }}.tgz"

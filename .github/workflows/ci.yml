@@ -1,0 +1,105 @@
+# CI：PR 到 main 与 push main 时验证后端（go vet / test / build）、前台构建、后台构建。
+# 构建参数与 .github/workflows/cd.yml 保持一致，CI 通过即代表 CD 能构建出相同产物。
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: '1.24.x'
+  NODE_VERSION: '20'
+  PNPM_VERSION: '9'
+
+jobs:
+  backend:
+    name: Backend (go vet / test / build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gin-blog-server
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: gin-blog-server/go.sum
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+      # 与 CD 相同的 Linux 产物构建（CGO 关闭，纯静态二进制）
+      - name: go build (linux/amd64)
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+        run: go build -trimpath -ldflags '-s -w' -o /tmp/flandern_blog ./cmd
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gin-blog-front
+    env:
+      # 与线上构建参数一致（见 SPEC 部署基线）
+      VITE_API: /api
+      VITE_BACKEND_URL: ''
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: gin-blog-front/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  admin:
+    name: Admin build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gin-blog-admin
+    env:
+      # 线上后台挂在 /admin 路径（独立子域 admin.blog.flandern.net 下仍为 /admin/）
+      VITE_PUBLIC_PATH: /admin
+      VITE_BASE_API: /api
+      VITE_SERVER_URL: ''
+      VITE_TITLE: Flandern 的博客后台
+      VITE_BACK_ROUTER: 'true'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: gin-blog-admin/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build

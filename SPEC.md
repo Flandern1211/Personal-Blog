@@ -42,13 +42,13 @@
 
 - 系统边界：三个子项目 + 外部依赖 MySQL、Redis、本地/对象存储上传、SMTP 邮件、腾讯验证码（可选）。
 - 组件职责：`gin-blog-front`（Vue 3 + Vite + Pinia + UnoCSS，前台 SPA）；`gin-blog-admin`（Vue 3 + Vite + Naive UI，管理后台 SPA）；`gin-blog-server`（Go 1.24 + Gin + GORM，`internal/` 分 api/app/global/middleware/model/repository/service/utils 层）。
-- 部署形态：根目录 `Dockerfile` 构建 front/admin 静态资源进 nginx 镜像；后端 Go 服务独立运行（端口 `:8764`，见 `gin-blog-server/configs/config.yml`）。`Dockerfile` 引用的 `deploy/build/web/` 模板在本仓库不存在，线上部署方式待核实。
-- 运行责任：在线站点 https://blog.flandern.net/ ；部署入口与运行手册待补。
-- 环境与数据：MySQL（库 `gvb`）+ Redis（DB 7）；配置文件 `gin-blog-server/configs/config.yml`。
-- 可用性与恢复：待补。
-- 失败与回滚：待补。
-- 部署入口：待补（`Dockerfile` 存在但模板文件缺失）。
-- 运行手册：待建立 RUNBOOK。
+- 部署形态：宿主机直跑（非 Docker，2026-12-24 Termix 只读盘点核实）：后端 `/home/flandern/blog/service/flandern_blog`（systemd `flandern-blog.service`，监听 `:8084`，`WorkingDirectory=/home/flandern/blog/service`，默认 `-c ./configs/config.yml`），前台静态 `/home/flandern/blog/front/dist`，后台静态 `/home/flandern/blog/admin/dist`（Vite base `/admin`，独立子域 `admin.blog.flandern.net` 下仍挂 `/admin/`）；Nginx 为 `aa_nginx`（`conf.d/blog_flandern_ssl.conf`、`conf.d/admin_blog_ssl.conf`），替换静态文件无需 reload；`/api/` 与 `/public/uploaded/` 反代到本机 `8084`。服务器上的 `service/configs/config.yml`、`service/assets`、`public/uploaded` 不入库、部署不覆盖。根目录 `Dockerfile` 为历史遗留，不是线上部署方式。
+- 运行责任：在线站点 https://blog.flandern.net/ （前台，API 前缀 `/api/`）与 https://admin.blog.flandern.net/ （后台）；CI `.github/workflows/ci.yml`、CD `.github/workflows/cd.yml`。
+- 环境与数据：MySQL（本机 `localhost:3306`，库 `flandern_blog`，`DbAutoMigrate=true`）+ Redis（本机 `localhost:6379`，DB 7）；服务端配置为服务器本地 `config.yml`（模板 `gin-blog-server/configs/config.yaml.example`，不入库）。
+- 可用性与恢复：systemd `Restart=always`（`RestartSec=5`）；CD 部署后检查本机 `http://127.0.0.1:8084/api/front/home` 与两个公开站点均返回 200；首次部署前人工备份 MySQL `flandern_blog`。
+- 失败与回滚：CD 部署前备份旧二进制（`service/flandern_blog.bak-<ts>`）与 `front/dist`、`admin/dist`（`dist.bak-<ts>`），保留最近 5 份；本机健康检查失败由远端脚本自动还原并重启，公开站点检查失败由 runner 触发还原；还原后复检本机健康。
+- 部署入口：`.github/workflows/cd.yml`（push `main` 自动部署 / `workflow_dispatch` 手动触发；构建 Linux/amd64 静态链接后端二进制与前台、后台 `dist`；secrets：`SSH_HOST`、`SSH_USERNAME`、`SSH_PRIVATE_KEY`，可选 `SSH_KNOWN_HOSTS`）。
+- 运行手册：待建立 RUNBOOK（首次上线步骤含 DB 备份，见 T-03 PR 说明）。
 - 关键取舍：沿用 gin-vue-blog 的三端分离结构；前台品牌信息从后端 `config` 表读取，前端 store 保留默认值作为首屏兜底。
 
 ## 4. 契约与数据模型
@@ -64,5 +64,5 @@
 | 问题 | 影响 | 负责人 | 截止时间 |
 | --- | --- | --- | --- |
 | 已外传凭据仍待 owner 轮换：MySQL 密码、JWT Secret、SMTP 授权码，并同步更新服务器 `config.yml`（仓库历史已于 2026-12-24 清理并强推 main） | 安全：凭据曾公开，删除文件/重写历史不等于作废 | owner | 尽快 |
-| 线上部署方式 / 运行手册（`deploy/build/web/` 模板缺失） | 运行责任与发布流程 | owner | — |
+| 运行手册（RUNBOOK）待建立；CD 实际运行依赖 owner 配置 Secrets 并确认首次上线（部署形态已于 2026-12-24 核实） | 运行责任与发布流程 | owner | — |
 | 前台/后台无自动化测试；README 为空；`Makefile` `MAIN_PATH` 错误 | 工程基线完善 | — | — |

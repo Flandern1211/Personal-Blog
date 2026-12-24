@@ -8,3 +8,5 @@
 - 站点品牌统一为 Flandern：前台标题、页头/兜底配置、留言默认昵称、后台标题、种子 SQL 配置（对应 AC-02）。
 - 安全：服务端真实配置 `gin-blog-server/configs/config.yml` 移出 git 跟踪并加入忽略；`config.yaml.example` 重写为与代码一致的占位模板（T-02）。
 - 安全：重写旧提交历史（去除 `config.yml`、`config.docker.yml` 的旧凭据）并强制推送 `main`（T-02）；旧凭据轮换由 owner 另行完成。
+- 部署：新增 GitHub Actions CI（`.github/workflows/ci.yml`：后端 go vet / test / 构建，前台与后台构建）与 CD（`.github/workflows/cd.yml` + `.github/scripts/deploy.sh`：push `main` 或手动触发，备份 → 替换二进制与 dist → 重启 systemd → 本机与公开站点健康检查 → 失败回滚）；按 Termix 只读盘点核实并更新线上部署基线（宿主机 systemd + `aa_nginx`，API 端口 `:8084`，MySQL 库 `flandern_blog`，后台 base `/admin`）（T-03）。
+- 测试：修复 `gin-blog-server/internal/repository` 过时测试的构造与方法签名调用，使 `go vet ./...` / `go test ./...` 通过（T-03）。
