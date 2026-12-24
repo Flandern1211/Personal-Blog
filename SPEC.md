@@ -5,7 +5,7 @@
 - 状态：当前基线
 - 更新时间：2026-12-24
 - 变更记录：`CHANGELOG.md`
-- 产品文档：待确认（见 AGENTS.md 2.1）
+- 产品文档：已确认不单设 PRD（范围与验收以本 SPEC 为准，owner 2026-12-24 确认）
 - 采用画像：独立开发
 - 运行责任：持续运行（站点 https://blog.flandern.net/ ，部署细节待补 RUNBOOK）
 - 权威来源：本仓库
@@ -53,7 +53,7 @@
 
 ## 4. 契约与数据模型
 
-- API 契约：待确认（后端已有 `gin-blog-server/docs/swagger.json|yaml`，由 swag 生成，可考虑沿用）。
+- API 契约：沿用已有 swag 生成的 `gin-blog-server/docs/swagger.yaml`（`swagger.json` 同步），为 API 形状的权威来源（owner 2026-12-24 确认）。
 - 命令/事件：无 CLI；服务入口 `go run ./cmd -c ./configs/config.yml`（`gin-blog-server/cmd/main.go`）。注意 `Makefile` 的 `MAIN_PATH=cmd/server/main.go` 与实际入口不符（技术债）。
 - 数据模型：文章（article，软删除）、分类、标签、页面、评论、留言、用户、站点 `config` 键值（website_name / website_author / website_intro / website_notice 等）等，详见 `gin-blog-server/assets/gvb.sql` 与 `internal/model`。
 - 外部写：前台留言、评论、注册、发验证码邮件。
@@ -64,7 +64,5 @@
 | 问题 | 影响 | 负责人 | 截止时间 |
 | --- | --- | --- | --- |
 | `config.yml` 真实凭据已进公开仓库，需轮换并移出仓库（改为忽略文件 + `config.yaml.example` 模板） | 安全：数据库、邮箱、JWT 泄漏 | owner | 尽快 |
-| PRD 是否单设 / 沿用 / 不单设（待 owner 确认） | AGENTS 2.1 初始化完成条件 | owner | — |
-| API 契约：沿用 swagger 还是另行约定（待 owner 确认） | 同上 | owner | — |
 | 线上部署方式 / 运行手册（`deploy/build/web/` 模板缺失） | 运行责任与发布流程 | owner | — |
 | 前台/后台无自动化测试；README 为空；`Makefile` `MAIN_PATH` 错误 | 工程基线完善 | — | — |

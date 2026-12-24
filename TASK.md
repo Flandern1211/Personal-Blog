@@ -4,7 +4,7 @@
 
 | 编号 | 任务 | 类型 | 档位 | 状态 | 依赖 | AC | 提交 | 未关闭项 | 证据/任务文件 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-01 | 初始化工程框架并更名 Flandern | feat | 轻档（文案+文档，无逻辑） | 进行中 | 无 | AC-02 | 见分支 feat/claude/t-01-init-flandern-rename | 1 阻塞（PRD/API 契约待 owner 确认）/ 1 非阻塞（AC-02 待部署后人工验收） | `.plan/T-01.md` |
+| T-01 | 初始化工程框架并更名 Flandern | feat | 轻档（文案+文档，无逻辑） | 🟡 待验收 | 无 | AC-02 | 见分支 feat/claude/t-01-init-flandern-rename | 1 非阻塞（AC-02 待部署后人工验收） | `.plan/T-01.md` |
 
 ## 状态
 
