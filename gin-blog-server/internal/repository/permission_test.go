@@ -28,8 +28,8 @@ func initPermissionTestDB() (*gorm.DB, error) {
 
 func TestPermissionRepository(t *testing.T) {
 	db, _ := initPermissionTestDB()
-	repo := NewPermissionRepository()
-	authRepo := NewAuthRepository()
+	repo := NewPermissionRepository(db)
+	authRepo := NewAuthRepository(db, nil)
 
 	// Add Resources
 	r1 := &entity.Resource{Name: "api_1", Url: "/v1/api_1", Method: "GET"}
@@ -40,26 +40,26 @@ func TestPermissionRepository(t *testing.T) {
 	// Add Role with Resources
 	role := &entity.Role{Name: "admin", Label: "管理员"}
 	db.Create(role)
-	err := repo.UpdateRole(db, role.ID, role.Name, role.Label, false, []int{r1.ID, r2.ID}, nil)
+	err := repo.UpdateRole(role.ID, role.Name, role.Label, false, []int{r1.ID, r2.ID}, nil)
 	assert.Nil(t, err)
 
-	resources, err := repo.GetResourceIdsByRoleId(db, role.ID)
+	resources, err := repo.GetResourceIdsByRoleId(role.ID)
 	assert.Nil(t, err)
 	assert.Len(t, resources, 2)
 
 	// Update Role Resources
-	err = repo.UpdateRole(db, role.ID, role.Name, role.Label, false, []int{r1.ID}, nil)
+	err = repo.UpdateRole(role.ID, role.Name, role.Label, false, []int{r1.ID}, nil)
 	assert.Nil(t, err)
-	resources, err = repo.GetResourceIdsByRoleId(db, role.ID)
+	resources, err = repo.GetResourceIdsByRoleId(role.ID)
 	assert.Nil(t, err)
 	assert.Len(t, resources, 1)
 
 	// Test Role Auth
-	flag, err := authRepo.CheckRoleAuth(db, role.ID, "/v1/api_1", "GET")
+	flag, err := authRepo.CheckRoleAuth(role.ID, "/v1/api_1", "GET")
 	assert.Nil(t, err)
 	assert.True(t, flag)
 
-	flag, err = authRepo.CheckRoleAuth(db, role.ID, "/v1/api_99", "POST")
+	flag, err = authRepo.CheckRoleAuth(role.ID, "/v1/api_99", "POST")
 	assert.Nil(t, err)
 	assert.False(t, flag)
 }
