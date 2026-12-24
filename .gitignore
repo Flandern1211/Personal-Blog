@@ -58,5 +58,10 @@ public/uploaded/
 gin-blog-front/.env*
 gin-blog-admin/.env*
 
+# Server local config (real credentials; copy configs/config.yaml.example and fill in)
+gin-blog-server/configs/config.yml
+gin-blog-server/config.yml
+gin-blog-server/config.docker.yml
+
 # Vendor (uncomment if needed)
 # vendor/

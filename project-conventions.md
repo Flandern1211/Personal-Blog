@@ -17,7 +17,7 @@
 | `cd gin-blog-front && pnpm lint`；`cd gin-blog-admin && pnpm lint`；`cd gin-blog-server && go vet ./...` | 检查源码（前端 admin 暂无 lint 脚本外的测试）。 |
 | `cd gin-blog-server && go test ./...` | 服务端单元测试；前端未配置测试脚本。 |
 | `cd gin-blog-front && pnpm build`；`cd gin-blog-admin && pnpm build`；`cd gin-blog-server && go build -o bin/blog-api.exe ./cmd` | 构建产物；`Makefile` 的 `MAIN_PATH` 与实际入口 `gin-blog-server/cmd/main.go` 不符，待修。 |
-| 未实现 | 真实集成测试入口未建立；后端以 MySQL + Redis 运行（配置见 `gin-blog-server/configs/config.yml`，已被 git 跟踪，含真实凭据，待处理）。 |
+| 未实现 | 真实集成测试入口未建立；后端以 MySQL + Redis 运行，本地配置从 `gin-blog-server/configs/config.yaml.example` 复制为 `config.yml`（已忽略，不入库）。 |
 
 日常运行受影响检查；入口或打包变化时验证构建和安装。Mock 不替代要求的真实集成或人工验收。本机工具配置不进入产品规则，结果以仓库命令为准。
 
