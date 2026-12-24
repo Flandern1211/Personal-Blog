@@ -48,7 +48,7 @@
 - 可用性与恢复：systemd `Restart=always`（`RestartSec=5`）；CD 部署后检查本机 `http://127.0.0.1:8084/api/front/home` 与两个公开站点均返回 200；首次部署前人工备份 MySQL `flandern_blog`。
 - 失败与回滚：CD 部署前备份旧二进制（`service/flandern_blog.bak-<ts>`）与 `front/dist`、`admin/dist`（`dist.bak-<ts>`），保留最近 5 份；本机健康检查失败由远端脚本自动还原并重启，公开站点检查失败由 runner 触发还原；还原后复检本机健康。
 - 部署入口：`.github/workflows/cd.yml`（push `main` 自动部署 / `workflow_dispatch` 手动触发；构建 Linux/amd64 静态链接后端二进制与前台、后台 `dist`；secrets：`SSH_HOST`、`SSH_USERNAME`、`SSH_PRIVATE_KEY`，可选 `SSH_KNOWN_HOSTS`）。
-- 运行手册：待建立 RUNBOOK（首次上线步骤含 DB 备份，见 T-03 PR 说明）。
+- 运行手册：待建立 RUNBOOK（首次上线步骤、回滚方式与待决事项见 PR #1；2026-12-24 首次 CD 上线成功，release `20261224-062520`）。
 - 关键取舍：沿用 gin-vue-blog 的三端分离结构；前台品牌信息从后端 `config` 表读取，前端 store 保留默认值作为首屏兜底。
 
 ## 4. 契约与数据模型
@@ -64,5 +64,6 @@
 | 问题 | 影响 | 负责人 | 截止时间 |
 | --- | --- | --- | --- |
 | 已外传凭据仍待 owner 轮换：MySQL 密码、JWT Secret、SMTP 授权码，并同步更新服务器 `config.yml`（仓库历史已于 2026-12-24 清理并强推 main） | 安全：凭据曾公开，删除文件/重写历史不等于作废 | owner | 尽快 |
-| 运行手册（RUNBOOK）待建立；CD 实际运行依赖 owner 配置 Secrets 并确认首次上线（部署形态已于 2026-12-24 核实） | 运行责任与发布流程 | owner | — |
+| 运行手册（RUNBOOK）待建立 | 运行责任与发布流程 | owner | — |
+| T-03 待 owner 决定项：SSH deploy key 复用已有或新建专用、后台 base 保持 `/admin` 或改根路径、CD 是否加 `production` environment 人工审批与路径过滤、回滚阈值与备份保留份数、公开仓库 Actions 日志可见性 | 运行责任与发布流程 | owner | — |
 | 前台/后台无自动化测试；README 为空；`Makefile` `MAIN_PATH` 错误 | 工程基线完善 | — | — |
