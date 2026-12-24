@@ -35,6 +35,8 @@ Thumbs.db
 *.sqlite3
 
 # Temporary files
+.plan/
+.evidence-deny
 .vite-ssg-dist/
 .vite-ssg-temp/
 *.local

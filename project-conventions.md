@@ -14,10 +14,10 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `<静态检查命令>` | 检查源码和测试。 |
-| `<单元测试命令>` | 默认 Mock 测试，无真实外部调用。 |
-| `<构建命令>` | 构建声明平台的产物。 |
-| `<真实集成测试命令>` | 独立入口；须满足配置和授权。 |
+| `cd gin-blog-front && pnpm lint`；`cd gin-blog-admin && pnpm lint`；`cd gin-blog-server && go vet ./...` | 检查源码（前端 admin 暂无 lint 脚本外的测试）。 |
+| `cd gin-blog-server && go test ./...` | 服务端单元测试；前端未配置测试脚本。 |
+| `cd gin-blog-front && pnpm build`；`cd gin-blog-admin && pnpm build`；`cd gin-blog-server && go build -o bin/blog-api.exe ./cmd` | 构建产物；`Makefile` 的 `MAIN_PATH` 与实际入口 `gin-blog-server/cmd/main.go` 不符，待修。 |
+| 未实现 | 真实集成测试入口未建立；后端以 MySQL + Redis 运行（配置见 `gin-blog-server/configs/config.yml`，已被 git 跟踪，含真实凭据，待处理）。 |
 
 日常运行受影响检查；入口或打包变化时验证构建和安装。Mock 不替代要求的真实集成或人工验收。本机工具配置不进入产品规则，结果以仓库命令为准。
 
@@ -72,7 +72,7 @@ Bug 原则上增加修复前失败、修复后通过的回归测试；无法自�
 ### 6.1 分支
 
 1. 开始前检查分支、暂存区、未提交和未跟踪文件；不得把既有改动归入当前任务。
-2. 集成分支默认 `develop`，发布分支为 `main`。任务从集成分支最新提交创建；有依赖时从依赖任务分支创建。治理分支从集成分支创建并合回。
+2. 本仓库当前只有 `main` 一个分支，`main` 同时作为集成分支与发布分支（未设 `develop`）；改动需经 owner 授权才推送到 `main`。任务从 `main` 最新提交创建；有依赖时从依赖任务分支创建。治理分支从 `main` 创建并合回。
 3. 分支名：任务 `<type>/<tool>/t-<编号>-<名称>`；治理 `<type>/<tool>/gov-<名称>`；基线 `<type>/<tool>/base-<名称>`。名称使用小写 ASCII、数字和连字符。
 4. 分支创建后在 `.plan/T-xx.md` 记录 Base、Depends、Merge target；有远程且可访问时先 `git fetch`，不能 fetch 时记录本地基线提交。同一任务只保留一个分支。
 5. `TASK.md` 仅由主 Agent 在集成分支更新；任务分支无法更新时先记录 `.plan/`，合并后回填。
