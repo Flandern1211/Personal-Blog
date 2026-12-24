@@ -9,8 +9,8 @@ import (
 
 func TestUserRepository(t *testing.T) {
 	db, _ := initTestDB()
-	repo := NewUserRepository()
-	authRepo := NewAuthRepository()
+	repo := NewUserRepository(db, nil)
+	authRepo := NewAuthRepository(db, nil)
 
 	var auth = entity.UserAuth{
 		Username: "test",
@@ -19,12 +19,12 @@ func TestUserRepository(t *testing.T) {
 	db.Create(&auth)
 
 	// Test GetUserAuthInfoById
-	val, err := authRepo.GetUserAuthInfoById(db, auth.ID)
+	val, err := authRepo.GetUserAuthInfoById(auth.ID)
 	assert.Nil(t, err)
 	assert.Equal(t, "test", val.Username)
 
 	// Test UpdateUserPassword
-	err = repo.UpdateUserPassword(db, auth.ID, "654321")
+	err = repo.UpdateUserPassword(auth.ID, "654321")
 	assert.Nil(t, err)
 
 	// Test UpdateUserInfo
@@ -35,7 +35,7 @@ func TestUserRepository(t *testing.T) {
 	}
 	db.Create(&userInfo)
 
-	err = repo.UpdateUserInfo(db, userInfo.ID, "update_nickname", "update_avatar", "intro", "website")
+	err = repo.UpdateUserInfo(userInfo.ID, "update_nickname", "update_avatar", "intro", "website")
 	assert.Nil(t, err)
 
 	db.First(&userInfo, userInfo.ID)

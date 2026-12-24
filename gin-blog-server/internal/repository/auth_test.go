@@ -9,16 +9,16 @@ import (
 
 func TestAuthRepository(t *testing.T) {
 	db, _ := initTestDB()
-	repo := NewAuthRepository()
+	repo := NewAuthRepository(db, nil)
 
 	// Test CreateNewUser
-	userAuth, userInfo, _, err := repo.CreateNewUser(db, "admin", "123456")
+	userAuth, userInfo, _, err := repo.CreateNewUser("admin", "admin@example.com", "123456")
 	assert.Nil(t, err)
 	assert.Equal(t, "admin", userAuth.Username)
-	assert.Equal(t, "admin", userInfo.Email)
+	assert.Equal(t, "admin@example.com", userInfo.Email)
 
 	// Test GetUserAuthInfoById
-	val, err := repo.GetUserAuthInfoById(db, userAuth.ID)
+	val, err := repo.GetUserAuthInfoById(userAuth.ID)
 	assert.Nil(t, err)
 	assert.Equal(t, userAuth.Username, val.Username)
 	assert.Equal(t, userAuth.UserInfoId, val.UserInfoId)
@@ -27,7 +27,7 @@ func TestAuthRepository(t *testing.T) {
 
 func TestAuthRepository_GetMenuListByUserId(t *testing.T) {
 	db, _ := initTestDB()
-	repo := NewPermissionRepository()
+	repo := NewPermissionRepository(db)
 
 	user := entity.UserAuth{
 		Username: "user",
@@ -57,7 +57,7 @@ func TestAuthRepository_GetMenuListByUserId(t *testing.T) {
 
 	db.Create(&user)
 
-	menus, err := repo.GetMenuListByUserId(db, user.ID)
+	menus, err := repo.GetMenuListByUserId(user.ID)
 	assert.Nil(t, err)
 	assert.Len(t, menus, 4)
 }

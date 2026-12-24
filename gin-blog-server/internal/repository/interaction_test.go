@@ -28,7 +28,7 @@ func initTestDB() (*gorm.DB, error) {
 
 func TestInteractionRepository_GetCommentList(t *testing.T) {
 	db, _ := initTestDB()
-	repo := NewInteractionRepository()
+	repo := NewInteractionRepository(db, nil)
 
 	user := entity.UserAuth{
 		Username: "username",
@@ -64,7 +64,7 @@ func TestInteractionRepository_GetCommentList(t *testing.T) {
 	}
 	db.Create(&reply)
 
-	data, total, err := repo.GetCommentList(db, 1, 10, 1, nil, "")
+	data, total, err := repo.GetCommentList(1, 10, 1, nil, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 	assert.Equal(t, "reply_content", data[0].Content)
@@ -81,34 +81,34 @@ func TestInteractionRepository_GetCommentList(t *testing.T) {
 
 func TestInteractionRepository_Messages(t *testing.T) {
 	db, _ := initTestDB()
-	repo := NewInteractionRepository()
+	repo := NewInteractionRepository(db, nil)
 
 	msg := &entity.Message{
 		Nickname: "test",
 		Content:  "content",
 		IsReview: true,
 	}
-	err := repo.SaveMessage(db, msg)
+	err := repo.SaveMessage(msg)
 	assert.Nil(t, err)
 
-	list, total, err := repo.GetMessageList(db, 1, 10, "", nil)
+	list, total, err := repo.GetMessageList(1, 10, "", nil)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "test", list[0].Nickname)
 
-	err = repo.UpdateMessagesReview(db, []int{msg.ID}, false)
+	err = repo.UpdateMessagesReview([]int{msg.ID}, false)
 	assert.Nil(t, err)
 
 	isReview := false
-	list, total, err = repo.GetMessageList(db, 1, 10, "", &isReview)
+	list, total, err = repo.GetMessageList(1, 10, "", &isReview)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.False(t, list[0].IsReview)
 
-	err = repo.DeleteMessages(db, []int{msg.ID})
+	err = repo.DeleteMessages([]int{msg.ID})
 	assert.Nil(t, err)
 
-	list, total, err = repo.GetMessageList(db, 1, 10, "", nil)
+	list, total, err = repo.GetMessageList(1, 10, "", nil)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(0), total)
 }
