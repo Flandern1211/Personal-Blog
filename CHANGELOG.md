@@ -6,6 +6,7 @@
 
 - 工程基线：修复根目录 `Makefile` 的 `MAIN_PATH` 指向实际入口 `gin-blog-server/cmd/main.go`（build/test/vet 目标改用 `go -C gin-blog-server`），`make build` 本地验证通过（T-05）。
 - 治理文档：移除仓库根 `AGENTS.md`、`TASK.md`、`project-conventions.md`（T-05）。
+- 基线：新增 AC-07（忘记密码邮箱验证码重置）、AC-08（双 token 登录）、AC-09（操作日志粒度优化），owner 对话确认；实现开工前基线。
 
 ## 2026-12-24
 
