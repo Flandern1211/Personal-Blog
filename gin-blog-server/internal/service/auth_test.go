@@ -15,7 +15,6 @@ import (
 	"github.com/go-redis/redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // fakeCodeAuthRepo 内存模拟用户与 Redis 邮箱验证码/限频存储，now 可手动推进以测试有效期。
@@ -39,7 +38,7 @@ func (f *fakeCodeAuthRepo) GetUserAuthByEmail(email string) (*entity.UserAuth, e
 			return u, nil
 		}
 	}
-	return nil, gorm.ErrRecordNotFound
+	return nil, repository.ErrRecordNotFound
 }
 
 func (f *fakeCodeAuthRepo) CreateNewUser(username, email, password string) (*entity.UserAuth, *entity.UserInfo, *entity.UserAuthRole, error) {
@@ -62,8 +61,7 @@ func (f *fakeCodeAuthRepo) GetUserAuthInfoByName(username string) (*entity.UserA
 			return u, nil
 		}
 	}
-	// 模拟 GORM First 未命中时的真实行为：返回非 nil 的空结构体指针 + ErrRecordNotFound
-	return &entity.UserAuth{}, gorm.ErrRecordNotFound
+	return nil, repository.ErrRecordNotFound
 }
 
 func (f *fakeCodeAuthRepo) GetUserInfoById(id int) (*entity.UserInfo, error) {

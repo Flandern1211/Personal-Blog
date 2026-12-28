@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"gin-blog/internal/model/entity"
 	"strconv"
 	"time"
@@ -49,17 +50,24 @@ func NewAuthRepository(db *gorm.DB, rdb *redis.Client) AuthRepository {
 
 func (r *authRepository) GetUserAuthInfoByName(username string) (*entity.UserAuth, error) {
 	var userAuth entity.UserAuth
-	result := r.db.Where("username = ?", username).First(&userAuth)
-	if result.Error != nil {
-		return nil, result.Error
+	if err := r.db.Where("username = ?", username).First(&userAuth).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, err
 	}
 	return &userAuth, nil
 }
 
 func (r *authRepository) GetUserInfoById(id int) (*entity.UserInfo, error) {
 	var userInfo entity.UserInfo
-	result := r.db.First(&userInfo, id)
-	return &userInfo, result.Error
+	if err := r.db.First(&userInfo, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, err
+	}
+	return &userInfo, nil
 }
 
 func (r *authRepository) GetRoleIdsByUserId(userId int) ([]int, error) {
@@ -130,7 +138,13 @@ func (r *authRepository) GetUserAuthByEmail(email string) (*entity.UserAuth, err
 	err := r.db.Joins("JOIN user_info ON user_info.id = user_auth.user_info_id").
 		Where("user_info.email = ? OR user_auth.username = ?", email, email).
 		First(&userAuth).Error
-	return &userAuth, err
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, err
+	}
+	return &userAuth, nil
 }
 
 func (r *authRepository) GetResource(url, method string) (*entity.Resource, error) {

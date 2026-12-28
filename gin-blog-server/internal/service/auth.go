@@ -13,7 +13,6 @@ import (
 	"gin-blog/pkg/jwt"
 	"time"
 
-	"gorm.io/gorm"
 )
 
 type AuthService interface {
@@ -44,7 +43,7 @@ func NewAuthService(authRepo repository.AuthRepository, userRepo repository.User
 func (s *authService) doLogin(ctx context.Context, req request.LoginReq, ipAddress, ipSource string) (*entity.UserAuth, *entity.UserInfo, []int, string, string, error) {
 	userAuth, err := s.authRepo.GetUserAuthInfoByName(req.Username)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrRecordNotFound) {
 			return nil, nil, nil, "", "", pkgErrors.NewDefault(pkgErrors.CodeUserNotFound)
 		}
 		return nil, nil, nil, "", "", pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
@@ -60,7 +59,7 @@ func (s *authService) doLogin(ctx context.Context, req request.LoginReq, ipAddre
 
 	userInfo, err := s.authRepo.GetUserInfoById(userAuth.UserInfoId)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrRecordNotFound) {
 			return nil, nil, nil, "", "", pkgErrors.NewDefault(pkgErrors.CodeUserNotFound)
 		}
 		return nil, nil, nil, "", "", pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
@@ -245,12 +244,12 @@ func (s *authService) ResetPassword(ctx context.Context, req request.ResetPasswo
 	email := utils.Format(req.Email)
 
 	userAuth, userErr := s.authRepo.GetUserAuthByEmail(email)
-	if userErr != nil && !errors.Is(userErr, gorm.ErrRecordNotFound) {
+	if userErr != nil && !errors.Is(userErr, repository.ErrRecordNotFound) {
 		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
 	}
 
 	storedCode, codeErr := s.authRepo.GetEmailCode(ctx, email)
-	if errors.Is(userErr, gorm.ErrRecordNotFound) || userAuth == nil || codeErr != nil || storedCode == "" || storedCode != req.Code {
+	if errors.Is(userErr, repository.ErrRecordNotFound) || userAuth == nil || codeErr != nil || storedCode == "" || storedCode != req.Code {
 		return pkgErrors.NewDefault(pkgErrors.CodeCodeWrong)
 	}
 
@@ -275,7 +274,7 @@ func (s *authService) Register(ctx context.Context, req request.RegisterReq) err
 
 	_, err := s.authRepo.GetUserAuthInfoByName(req.Email)
 	if err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
+		if !errors.Is(err, repository.ErrRecordNotFound) {
 			return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
 		}
 	} else {

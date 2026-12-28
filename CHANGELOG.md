@@ -4,6 +4,7 @@
 
 ## 2026-12-28
 
+- 分层整改：仓储层新增统一哨兵错误 `repository.ErrRecordNotFound` 屏蔽底层 GORM 细节，`service` 层移除全部 `gorm` import 仅依赖 `repository` 抽象（同步修正 AC-10 描述）。
 - 修复：注册接口误把所有未注册邮箱判为已注册（6104）的问题（GORM 未命中返回非 nil 空结构体指针，service 改为 `err == nil` 才判已存在，仓储层未命中统一返回 `nil`），补充回归测试并新增 AC-10。
 - 工程基线：修复根目录 `Makefile` 的 `MAIN_PATH` 指向实际入口 `gin-blog-server/cmd/main.go`（build/test/vet 目标改用 `go -C gin-blog-server`），`make build` 本地验证通过（T-05）。
 - 治理文档：移除仓库根 `AGENTS.md`、`TASK.md`、`project-conventions.md`（T-05）。

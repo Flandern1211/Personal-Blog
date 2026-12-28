@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"gorm.io/gorm"
 )
 
 type UserService interface {
@@ -139,7 +138,7 @@ func (s *userService) ForceOffline(ctx context.Context, currentAuthId, targetUse
 func (s *userService) UpdatePasswordByCode(ctx context.Context, authId int, req request.UpdatePasswordByCodeReq) error {
 	userAuth, err := s.userRepo.GetInfoById(authId)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrRecordNotFound) {
 			return pkgErrors.NewDefault(pkgErrors.CodeUserNotFound)
 		}
 		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)

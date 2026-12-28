@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"errors"
 	"context"
 	"gin-blog/internal/model/entity"
 	"strconv"
@@ -179,7 +180,13 @@ func (r *articleRepository) GetBlogArticle(id int) (*entity.Article, error) {
 		Where(entity.Article{Model: entity.Model{ID: id}}).
 		Where("is_delete = 0 AND status = 1").
 		First(&data)
-	return &data, result.Error
+	if result.Error != nil {
+		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, result.Error
+	}
+	return &data, nil
 }
 
 func (r *articleRepository) GetBlogArticleList(page, size, categoryId, tagId int) ([]entity.Article, int64, error) {

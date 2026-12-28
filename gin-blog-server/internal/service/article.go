@@ -8,7 +8,6 @@ import (
 	"gin-blog/internal/model/entity"
 	"gin-blog/internal/repository"
 
-	"gorm.io/gorm"
 
 	bizErr "gin-blog/pkg/errors"
 )
@@ -132,7 +131,7 @@ func (s *articleService) GetBlogArticleList(ctx context.Context, query request.F
 func (s *articleService) GetBlogArticle(ctx context.Context, id int) (*response.BlogArticleVO, error) {
 	article, err := s.repo.GetBlogArticle(id)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrRecordNotFound) {
 			return nil, bizErr.ErrNotFound
 		}
 		return nil, err

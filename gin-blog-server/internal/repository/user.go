@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"errors"
 	"context"
 	"encoding/json"
 	"gin-blog/internal/model/entity"
@@ -44,7 +45,13 @@ func (r *userRepository) GetInfoById(id int) (*entity.UserAuth, error) {
 	err := r.db.Model(&userAuth).
 		Preload("Roles").Preload("UserInfo").
 		First(&userAuth, id).Error
-	return &userAuth, err
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, err
+	}
+	return &userAuth, nil
 }
 
 func (r *userRepository) UpdateUserInfo(id int, nickname, avatar, intro, website string) error {
