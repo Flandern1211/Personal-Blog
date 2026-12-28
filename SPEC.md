@@ -77,5 +77,6 @@
 | `AC-07` | 忘记密码：邮箱验证码重置。接口 `POST /api/password/reset`（参数 email、code、password），复用现有验证码邮件能力；`POST /api/code` 发送重置验证码 | ①邮箱不存在时报错且不泄露邮箱是否注册；②验证码 5 分钟有效、一次性；③同邮箱 60s 内只发 1 封（限频）；④重置成功后可用新密码登录，旧密码失效 | 部署后人工走一遍：忘记密码→收码→重置→用新密码登录 |
 | `AC-08` | 双 token：登录返回 access token（短命，默认 2h）与 refresh token（长命，默认 30 天）；新增 `POST /api/auth/refresh`（入参 refresh token，返回新 access/refresh）；前端 401 时静默换新，refresh 失效才跳登录；退出登录使 refresh token 失效 | ①登录响应含两种 token；②access 过期后带旧 access 请求返回 401，前端自动刷新重放成功；③refresh 过期跳登录页；④`/api/auth/refresh` 用已失效 refresh token 返回 401 | 部署后人工：登录→等待 access 过期→确认无感刷新；改短过期时间在本地验证 |
 | `AC-09` | 操作日志优化：API 路径格式化（handler 名解析健壮，不再依赖脆弱的字符串切片）；文件上传操作可记录（请求体过长时记录摘要而非全文，避免日志膨胀） | ①任意后台写操作产生的日志 OptUrl/OptMethod/OptDesc 格式正确；②上传接口操作生成一条日志且记录文件名/大小摘要；③记录失败不影响主流程（返回正常响应，仅记 error 日志） | 部署后人工：后台改一篇文章 + 上传一张图片，查操作日志列表 |
+| `AC-10` | 注册可用性：邮箱未注册时（仓储查询返回 `ErrRecordNotFound`）不得误报 `CodeEmailExist`(6104)；校验邮箱验证码通过后创建账号；已注册邮箱正确返回 6104 | 仓储层查不到用户返回 `nil, ErrRecordNotFound`；service 仅在查询成功（`err == nil`）时判 6104；单测覆盖未注册邮箱成功注册、已注册邮箱 6104 两条路径（mock 模拟 GORM 非 nil 指针行为） | 部署后人工：用一个未注册过的邮箱真实收码并完成注册 |
 
 实现约束：`AC-08` 基于现有 `pkg/jwt`（已有 `RefreshToken` 雏形）扩展；`AC-07` 复用现有邮件验证码服务。三个 AC 相互独立，可并行实现。

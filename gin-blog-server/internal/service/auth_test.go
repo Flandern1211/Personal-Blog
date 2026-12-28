@@ -42,13 +42,28 @@ func (f *fakeCodeAuthRepo) GetUserAuthByEmail(email string) (*entity.UserAuth, e
 	return nil, gorm.ErrRecordNotFound
 }
 
+func (f *fakeCodeAuthRepo) CreateNewUser(username, email, password string) (*entity.UserAuth, *entity.UserInfo, *entity.UserAuthRole, error) {
+	info := &entity.UserInfo{Email: email, Nickname: username}
+	info.ID = len(f.users) + 100
+	ua := &entity.UserAuth{Username: username, UserInfoId: info.ID, UserInfo: info}
+	ua.ID = len(f.users) + 1
+	h, err := utils.BcryptHash(password)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	ua.Password = h
+	f.users[username] = ua
+	return ua, info, nil, nil
+}
+
 func (f *fakeCodeAuthRepo) GetUserAuthInfoByName(username string) (*entity.UserAuth, error) {
 	for _, u := range f.users {
 		if u.Username == username {
 			return u, nil
 		}
 	}
-	return nil, gorm.ErrRecordNotFound
+	// 模拟 GORM First 未命中时的真实行为：返回非 nil 的空结构体指针 + ErrRecordNotFound
+	return &entity.UserAuth{}, gorm.ErrRecordNotFound
 }
 
 func (f *fakeCodeAuthRepo) GetUserInfoById(id int) (*entity.UserInfo, error) {
@@ -251,4 +266,36 @@ func TestAC07_ResetPasswordUnknownEmailNotLeaked(t *testing.T) {
 		assert.NotEqual(t, pkgErrors.CodeUserNotFound, beUnknown.Code)
 	}
 	assert.NotEqual(t, ar.users[existingEmail].Password, "")
+}
+
+// # AC-10 未注册邮箱注册不得误报“已注册”，验证码正确时成功创建并可用新密码登录校验；已注册邮箱返回 6104
+func TestAuthServiceRegisterNewEmail(t *testing.T) {
+	ar := &fakeCodeAuthRepo{
+		users:   map[string]*entity.UserAuth{},
+		codes:   map[string]fakeCodeEntry{},
+		limits:  map[string]time.Time{},
+		lastTTL: map[string]time.Duration{},
+		now:     time.Now(),
+	}
+	svc := &authService{authRepo: ar}
+	ctx := context.Background()
+
+	email := "fresh@example.com"
+	code := "246810"
+	passA := "my-pass-123"
+	passB := "other-pass-123"
+	require.NoError(t, ar.SetEmailCode(ctx, email, code, emailCodeTTL))
+
+	// 未注册邮箱：应成功注册而非误报 CodeEmailExist
+	err := svc.Register(ctx, request.RegisterReq{Email: email, Password: passA, Code: code})
+	assert.NoError(t, err, "未注册邮箱不应误报已注册")
+	require.Contains(t, ar.users, email)
+	assert.True(t, utils.BcryptCheck(passA, ar.users[email].Password))
+
+	// 已注册邮箱 + 正确验证码：应返回 6104
+	require.NoError(t, ar.SetEmailCode(ctx, email, code, emailCodeTTL))
+	err2 := svc.Register(ctx, request.RegisterReq{Email: email, Password: passB, Code: code})
+	be, ok := err2.(*pkgErrors.BizError)
+	require.True(t, ok)
+	assert.Equal(t, pkgErrors.CodeEmailExist, be.Code)
 }

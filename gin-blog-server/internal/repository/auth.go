@@ -50,7 +50,10 @@ func NewAuthRepository(db *gorm.DB, rdb *redis.Client) AuthRepository {
 func (r *authRepository) GetUserAuthInfoByName(username string) (*entity.UserAuth, error) {
 	var userAuth entity.UserAuth
 	result := r.db.Where("username = ?", username).First(&userAuth)
-	return &userAuth, result.Error
+	if result.Error != nil {
+		return nil, result.Error
+	}
+	return &userAuth, nil
 }
 
 func (r *authRepository) GetUserInfoById(id int) (*entity.UserInfo, error) {

@@ -4,6 +4,7 @@
 
 ## 2026-12-28
 
+- 修复：注册接口误把所有未注册邮箱判为已注册（6104）的问题（GORM 未命中返回非 nil 空结构体指针，service 改为 `err == nil` 才判已存在，仓储层未命中统一返回 `nil`），补充回归测试并新增 AC-10。
 - 工程基线：修复根目录 `Makefile` 的 `MAIN_PATH` 指向实际入口 `gin-blog-server/cmd/main.go`（build/test/vet 目标改用 `go -C gin-blog-server`），`make build` 本地验证通过（T-05）。
 - 治理文档：移除仓库根 `AGENTS.md`、`TASK.md`、`project-conventions.md`（T-05）。
 - 基线：新增 AC-07（忘记密码邮箱验证码重置）、AC-08（双 token 登录）、AC-09（操作日志粒度优化），owner 对话确认；实现开工前基线。

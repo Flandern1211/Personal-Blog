@@ -273,11 +273,13 @@ func (s *authService) ResetPassword(ctx context.Context, req request.ResetPasswo
 func (s *authService) Register(ctx context.Context, req request.RegisterReq) error {
 	req.Email = utils.Format(req.Email)
 
-	auth, err := s.authRepo.GetUserAuthInfoByName(req.Email)
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
-	}
-	if auth != nil {
+	_, err := s.authRepo.GetUserAuthInfoByName(req.Email)
+	if err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
+		}
+	} else {
+		// 仅当查询成功（err == nil）才算已注册；GORM 未命中时返回非 nil 空结构体 + ErrRecordNotFound
 		return pkgErrors.NewDefault(pkgErrors.CodeEmailExist)
 	}
 
