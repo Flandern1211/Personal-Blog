@@ -25,6 +25,27 @@ func TestAuthRepository(t *testing.T) {
 	assert.Equal(t, userInfo.Nickname, val.UserInfo.Nickname)
 }
 
+// AC-07：按邮箱查询账号（同时匹配 user_info.email 与 user_auth.username）
+func TestAuthRepository_GetUserAuthByEmail(t *testing.T) {
+	db, err := initTestDB()
+	assert.Nil(t, err)
+	repo := NewAuthRepository(db, nil)
+
+	userAuth, _, _, err := repo.CreateNewUser("custom_username", "bound@example.com", "123456")
+	assert.Nil(t, err)
+
+	byEmail, err := repo.GetUserAuthByEmail("bound@example.com")
+	assert.Nil(t, err)
+	assert.Equal(t, userAuth.ID, byEmail.ID)
+
+	byUsername, err := repo.GetUserAuthByEmail("custom_username")
+	assert.Nil(t, err)
+	assert.Equal(t, userAuth.ID, byUsername.ID)
+
+	_, err = repo.GetUserAuthByEmail("missing@example.com")
+	assert.NotNil(t, err)
+}
+
 func TestAuthRepository_GetMenuListByUserId(t *testing.T) {
 	db, _ := initTestDB()
 	repo := NewPermissionRepository(db)

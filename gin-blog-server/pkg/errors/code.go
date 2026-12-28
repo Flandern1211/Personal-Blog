@@ -51,6 +51,7 @@ const (
 	CodeCodeWrong        = 6102
 	CodeEmailExist       = 6104
 	CodeNoLogin          = 6105
+	CodeSendCodeTooOften = 6106
 
 	CodeForceOfflineSelf    = 1208
 	CodeNoAdminAccess       = 1209
@@ -99,6 +100,7 @@ var codeMessages = map[int]string{
 	CodeCodeWrong:           "验证码错误或已过期",
 	CodeEmailExist:          "该邮箱已经注册",
 	CodeNoLogin:             "用户未登录",
+	CodeSendCodeTooOften:    "发送过于频繁，请 60 秒后再试",
 	CodeForceOfflineSelf:    "不能强制下线自己",
 	CodeNoAdminAccess:       "仅管理员可登录后台",
 	CodeResourceUsedByRole:  "该资源正在被角色使用，无法删除",

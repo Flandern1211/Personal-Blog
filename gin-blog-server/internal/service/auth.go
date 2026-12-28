@@ -22,6 +22,7 @@ type AuthService interface {
 	Register(ctx context.Context, req request.RegisterReq) error
 	Logout(ctx context.Context, authId int, tokenStr string) error
 	SendCode(ctx context.Context, email string) error
+	ResetPassword(ctx context.Context, req request.ResetPasswordReq) error
 	GetUserAuthById(ctx context.Context, id int) (*entity.UserAuth, error)
 	CheckTokenExists(ctx context.Context, tokenStr string) bool
 	GetResource(url, method string) (*entity.Resource, error)
@@ -30,12 +31,13 @@ type AuthService interface {
 }
 
 type authService struct {
-	authRepo repository.AuthRepository
-	userRepo repository.UserRepository
+	authRepo  repository.AuthRepository
+	userRepo  repository.UserRepository
+	sendEmail func(email string, data *utils.EmailData) error
 }
 
 func NewAuthService(authRepo repository.AuthRepository, userRepo repository.UserRepository) AuthService {
-	return &authService{authRepo: authRepo, userRepo: userRepo}
+	return &authService{authRepo: authRepo, userRepo: userRepo, sendEmail: utils.SendCodeEmail}
 }
 
 func (s *authService) doLogin(ctx context.Context, req request.LoginReq, ipAddress, ipSource string) (*entity.UserAuth, *entity.UserInfo, []int, string, string, error) {
@@ -141,19 +143,69 @@ func (s *authService) GetUserAuthById(ctx context.Context, id int) (*entity.User
 	return s.authRepo.GetUserAuthInfoById(id)
 }
 
+const (
+	emailCodeTTL         = 5 * time.Minute
+	emailCodeSendLimiter = 60 * time.Second
+)
+
 func (s *authService) SendCode(ctx context.Context, email string) error {
+	email = utils.Format(email)
+
+	// AC-07 ③：同邮箱 60s 内只发 1 封；限频判断在邮箱查询之前，不泄露邮箱是否注册
+	ok, err := s.authRepo.SetEmailCodeLimit(ctx, email, emailCodeSendLimiter)
+	if err != nil {
+		return pkgErrors.NewDefault(pkgErrors.CodeRedisOpError)
+	}
+	if !ok {
+		return pkgErrors.NewDefault(pkgErrors.CodeSendCodeTooOften)
+	}
+
 	code := utils.RandomCode(6)
-	if err := s.authRepo.SetEmailCode(ctx, email, code, 15*time.Minute); err != nil {
+	if err := s.authRepo.SetEmailCode(ctx, email, code, emailCodeTTL); err != nil {
 		return pkgErrors.NewDefault(pkgErrors.CodeRedisOpError)
 	}
 
-	err := utils.SendCodeEmail(email, &utils.EmailData{
+	sendEmail := s.sendEmail
+	if sendEmail == nil {
+		sendEmail = utils.SendCodeEmail
+	}
+	if err := sendEmail(email, &utils.EmailData{
 		UserName: email,
-		Subject:  "注册验证码",
+		Subject:  "邮箱验证码",
 		Code:     code,
-	})
-	if err != nil {
+	}); err != nil {
 		return pkgErrors.NewDefault(pkgErrors.CodeSendEmailErr)
+	}
+
+	return nil
+}
+
+// ResetPassword 通过邮箱验证码重置密码。
+// 邮箱不存在与验证码错误/过期统一返回 CodeCodeWrong，不泄露邮箱是否已注册。
+func (s *authService) ResetPassword(ctx context.Context, req request.ResetPasswordReq) error {
+	email := utils.Format(req.Email)
+
+	userAuth, userErr := s.authRepo.GetUserAuthByEmail(email)
+	if userErr != nil && !errors.Is(userErr, gorm.ErrRecordNotFound) {
+		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
+	}
+
+	storedCode, codeErr := s.authRepo.GetEmailCode(ctx, email)
+	if errors.Is(userErr, gorm.ErrRecordNotFound) || userAuth == nil || codeErr != nil || storedCode == "" || storedCode != req.Code {
+		return pkgErrors.NewDefault(pkgErrors.CodeCodeWrong)
+	}
+
+	// 一次性：校验通过后立即作废验证码
+	if err := s.authRepo.DelEmailCode(ctx, email); err != nil {
+		return pkgErrors.NewDefault(pkgErrors.CodeRedisOpError)
+	}
+
+	hashedPassword, err := utils.BcryptHash(req.Password)
+	if err != nil {
+		return pkgErrors.NewDefault(pkgErrors.CodeInternalError)
+	}
+	if err := s.userRepo.UpdateUserPassword(userAuth.ID, hashedPassword); err != nil {
+		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
 	}
 
 	return nil

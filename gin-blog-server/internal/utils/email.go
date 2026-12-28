@@ -51,13 +51,13 @@ func SendCodeEmail(email string, data *EmailData) error {
 func buildCodeEmailHTML(username, code string) string {
 	const tpl = `<!DOCTYPE html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><title>注册验证码</title></head>
+<head><meta charset="UTF-8"><title>邮箱验证码</title></head>
 <body style="font-family:Arial,sans-serif;background:#f4f4f4;padding:20px;">
   <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:8px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
     <h2 style="color:#333;">您好，{{.Username}}</h2>
-    <p style="color:#555;">您正在注册账号，验证码为：</p>
+    <p style="color:#555;">您的邮箱验证码为（可用于注册或找回密码）：</p>
     <div style="font-size:36px;font-weight:bold;letter-spacing:8px;color:#4caf50;text-align:center;margin:24px 0;">{{.Code}}</div>
-    <p style="color:#999;font-size:13px;">验证码10分钟内有效，请勿泄露给他人。</p>
+    <p style="color:#999;font-size:13px;">验证码5分钟内有效，请勿泄露给他人。</p>
   </div>
 </body>
 </html>`
