@@ -6,6 +6,8 @@ export default {
   logout: () => baseRequest.get('/logout'),
   /** 发送邮箱验证码 */
   sendCode: (data = {}) => baseRequest.post('/code', data),
+  /** 忘记密码：邮箱验证码重置密码 */
+  resetPassword: (data = {}) => baseRequest.post('/password/reset', data),
 
   /** 关于我 */
   about: () => request.get('/about'),

@@ -18,6 +18,7 @@ type AuthRepository interface {
 	UpdateUserLoginInfo(userId int, ipAddress, ipSource string) error
 	CreateNewUser(username, email, password string) (*entity.UserAuth, *entity.UserInfo, *entity.UserAuthRole, error)
 	GetUserAuthInfoById(id int) (*entity.UserAuth, error)
+	GetUserAuthByEmail(email string) (*entity.UserAuth, error)
 	GetResource(url, method string) (*entity.Resource, error)
 	CheckRoleAuth(roleId int, url, method string) (bool, error)
 	CheckUserHasResource(userId int, url, method string) (bool, error)
@@ -29,6 +30,7 @@ type AuthRepository interface {
 	SetEmailCode(ctx context.Context, email, code string, ttl time.Duration) error
 	GetEmailCode(ctx context.Context, email string) (string, error)
 	DelEmailCode(ctx context.Context, email string) error
+	SetEmailCodeLimit(ctx context.Context, email string, ttl time.Duration) (bool, error)
 	DelOfflineMark(ctx context.Context, userId int) error
 	SetOfflineMark(ctx context.Context, userId int, ttl time.Duration) error
 }
@@ -117,6 +119,14 @@ func (r *authRepository) GetUserAuthInfoById(id int) (*entity.UserAuth, error) {
 	return &userAuth, err
 }
 
+func (r *authRepository) GetUserAuthByEmail(email string) (*entity.UserAuth, error) {
+	var userAuth entity.UserAuth
+	err := r.db.Joins("JOIN user_info ON user_info.id = user_auth.user_info_id").
+		Where("user_info.email = ? OR user_auth.username = ?", email, email).
+		First(&userAuth).Error
+	return &userAuth, err
+}
+
 func (r *authRepository) GetResource(url, method string) (*entity.Resource, error) {
 	var resource entity.Resource
 	err := r.db.Where("url = ? AND method = ?", url, method).First(&resource).Error
@@ -180,6 +190,11 @@ func (r *authRepository) GetEmailCode(ctx context.Context, email string) (string
 
 func (r *authRepository) DelEmailCode(ctx context.Context, email string) error {
 	return r.rdb.Del(ctx, global.EMAIL_CODE+email).Err()
+}
+
+// SetEmailCodeLimit 设置邮箱发码限频窗口；首次设置返回 true，窗口内重复设置返回 false
+func (r *authRepository) SetEmailCodeLimit(ctx context.Context, email string, ttl time.Duration) (bool, error) {
+	return r.rdb.SetNX(ctx, global.EMAIL_CODE_LIMIT+email, 1, ttl).Result()
 }
 
 func (r *authRepository) DelOfflineMark(ctx context.Context, userId int) error {

@@ -114,3 +114,19 @@ func (ctrl *AuthController) SendCode(c *gin.Context) {
 
 	response.Success(c, nil)
 }
+
+// ResetPassword 忘记密码：邮箱验证码重置密码
+func (ctrl *AuthController) ResetPassword(c *gin.Context) {
+	var req request.ResetPasswordReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, errors.CodeRequestError, errors.GetMessage(errors.CodeRequestError))
+		return
+	}
+
+	if err := ctrl.svc.ResetPassword(c.Request.Context(), req); err != nil {
+		response.BizError(c, err)
+		return
+	}
+
+	response.Success(c, nil)
+}
