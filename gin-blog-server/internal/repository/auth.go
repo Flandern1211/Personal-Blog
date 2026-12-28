@@ -26,6 +26,9 @@ type AuthRepository interface {
 	SetToken(ctx context.Context, tokenStr string, userId int, expire time.Duration) error
 	TokenExists(ctx context.Context, tokenStr string) bool
 	DelToken(ctx context.Context, tokenStr string) error
+	SetRefreshToken(ctx context.Context, tokenStr string, userId int, expire time.Duration) error
+	RefreshTokenExists(ctx context.Context, tokenStr string) bool
+	DelRefreshToken(ctx context.Context, tokenStr string) error
 	SetEmailCode(ctx context.Context, email, code string, ttl time.Duration) error
 	GetEmailCode(ctx context.Context, email string) (string, error)
 	DelEmailCode(ctx context.Context, email string) error
@@ -167,6 +170,21 @@ func (r *authRepository) TokenExists(ctx context.Context, tokenStr string) bool 
 
 func (r *authRepository) DelToken(ctx context.Context, tokenStr string) error {
 	key := global.TOKEN_WHITELIST + tokenStr
+	return r.rdb.Del(ctx, key).Err()
+}
+
+func (r *authRepository) SetRefreshToken(ctx context.Context, tokenStr string, userId int, expire time.Duration) error {
+	key := global.REFRESH_TOKEN_WHITELIST + tokenStr
+	return r.rdb.Set(ctx, key, userId, expire).Err()
+}
+
+func (r *authRepository) RefreshTokenExists(ctx context.Context, tokenStr string) bool {
+	key := global.REFRESH_TOKEN_WHITELIST + tokenStr
+	return r.rdb.Exists(ctx, key).Val() == 1
+}
+
+func (r *authRepository) DelRefreshToken(ctx context.Context, tokenStr string) error {
+	key := global.REFRESH_TOKEN_WHITELIST + tokenStr
 	return r.rdb.Del(ctx, key).Err()
 }
 

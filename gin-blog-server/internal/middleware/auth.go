@@ -36,7 +36,7 @@ func JWTAuth(authSvc service.AuthService) gin.HandlerFunc {
 			return
 		}
 
-		claims, err := jwt.ParseToken(g.Conf.JWT.Secret, parts[1])
+		claims, err := jwt.ParseAccessToken(g.Conf.JWT.Secret, parts[1])
 		if err != nil {
 			if errors.Is(err, jwt.ErrTokenExpired) {
 				response.Error(c, pkgErrors.CodeTokenExpired, pkgErrors.GetMessage(pkgErrors.CodeTokenExpired))

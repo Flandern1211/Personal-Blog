@@ -9,6 +9,7 @@ func RegisterAuthRouter(r *gin.RouterGroup, ctrl *AuthController) {
 	r.POST("/register", ctrl.Register)
 	r.POST("/code", ctrl.SendCode)
 	r.GET("/logout", ctrl.Logout)
+	r.POST("/auth/refresh", ctrl.Refresh)
 }
 
 func RegisterAdminAuthRouter(r *gin.RouterGroup, ctrl *AuthController) {

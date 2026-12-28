@@ -7,14 +7,18 @@ import api from '@/api'
 export const useAuthStore = defineStore('auth', {
   persist: {
     key: 'gvb_admin_auth',
-    paths: ['token'],
+    paths: ['token', 'refreshToken'],
   },
   state: () => ({
     token: null,
+    refreshToken: null,
   }),
   actions: {
     setToken(token) {
       this.token = token
+    },
+    setRefreshToken(refreshToken) {
+      this.refreshToken = refreshToken
     },
     toLogin() {
       const currentRoute = unref(router.currentRoute)
@@ -34,7 +38,12 @@ export const useAuthStore = defineStore('auth', {
      * 主动退出登录
      */
     async logout() {
-      await api.logout()
+      try {
+        await api.logout(this.refreshToken)
+      }
+      catch (err) {
+        console.error('退出登录接口异常', err)
+      }
       this.resetLoginState()
       this.toLogin()
       window.$message.success('您已经退出登录！')

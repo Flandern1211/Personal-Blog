@@ -20,7 +20,8 @@ type AuthService interface {
 	Login(ctx context.Context, req request.LoginReq, ipAddress, ipSource string) (*response.LoginVO, error)
 	AdminLogin(ctx context.Context, req request.LoginReq, ipAddress, ipSource string) (*response.LoginVO, error)
 	Register(ctx context.Context, req request.RegisterReq) error
-	Logout(ctx context.Context, authId int, tokenStr string) error
+	Logout(ctx context.Context, authId int, tokenStr, refreshTokenStr string) error
+	Refresh(ctx context.Context, refreshTokenStr string) (*response.TokenVO, error)
 	SendCode(ctx context.Context, email string) error
 	GetUserAuthById(ctx context.Context, id int) (*entity.UserAuth, error)
 	CheckTokenExists(ctx context.Context, tokenStr string) bool
@@ -76,13 +77,16 @@ func (s *authService) buildLoginVO(ctx context.Context, userAuth *entity.UserAut
 	commentLikeSet, _ := s.userRepo.GetCommentLikeSet(ctx, userAuth.ID)
 
 	conf := g.Conf.JWT
-	token, err := jwt.GenerateToken(conf.Secret, conf.Issuer, int(conf.Expire), userAuth.ID, roleIds)
+	token, refreshToken, err := jwt.GenerateTokenPair(conf.Secret, conf.Issuer, userAuth.ID, roleIds)
 	if err != nil {
 		return nil, pkgErrors.NewDefault(pkgErrors.CodeTokenCreateErr)
 	}
 
 	tokenKey := utils.MD5(token)
-	if err := s.authRepo.SetToken(ctx, tokenKey, userAuth.ID, time.Duration(conf.Expire)*time.Hour); err != nil {
+	if err := s.authRepo.SetToken(ctx, tokenKey, userAuth.ID, jwt.AccessTokenTTL); err != nil {
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeRedisOpError)
+	}
+	if err := s.authRepo.SetRefreshToken(ctx, utils.MD5(refreshToken), userAuth.ID, jwt.RefreshTokenTTL); err != nil {
 		return nil, pkgErrors.NewDefault(pkgErrors.CodeRedisOpError)
 	}
 
@@ -98,6 +102,7 @@ func (s *authService) buildLoginVO(ctx context.Context, userAuth *entity.UserAut
 		ArticleLikeSet: articleLikeSet,
 		CommentLikeSet: commentLikeSet,
 		Token:          token,
+		RefreshToken:   refreshToken,
 		IsSuper:        userAuth.IsSuper,
 	}, nil
 }
@@ -129,12 +134,66 @@ func (s *authService) AdminLogin(ctx context.Context, req request.LoginReq, ipAd
 	return s.buildLoginVO(ctx, userAuth, userInfo, roleIds, ipAddress, ipSource)
 }
 
-func (s *authService) Logout(ctx context.Context, authId int, tokenStr string) error {
-	s.userRepo.DelOnlineUser(ctx, authId)
+func (s *authService) Logout(ctx context.Context, authId int, tokenStr, refreshTokenStr string) error {
+	if authId > 0 {
+		s.userRepo.DelOnlineUser(ctx, authId)
+	}
 	if tokenStr != "" {
 		s.authRepo.DelToken(ctx, utils.MD5(tokenStr))
 	}
+	if refreshTokenStr != "" {
+		s.authRepo.DelRefreshToken(ctx, utils.MD5(refreshTokenStr))
+	}
 	return nil
+}
+
+// Refresh 使用有效的 refresh token 换新双 token（旧 refresh token 轮换失效）
+func (s *authService) Refresh(ctx context.Context, refreshTokenStr string) (*response.TokenVO, error) {
+	conf := g.Conf.JWT
+	claims, err := jwt.ParseRefreshToken(conf.Secret, refreshTokenStr)
+	if err != nil {
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return nil, pkgErrors.NewDefault(pkgErrors.CodeTokenExpired)
+		}
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeInvalidToken)
+	}
+
+	oldKey := utils.MD5(refreshTokenStr)
+	if !s.authRepo.RefreshTokenExists(ctx, oldKey) {
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeInvalidToken)
+	}
+
+	userAuth, err := s.authRepo.GetUserAuthInfoById(claims.UserID)
+	if err != nil || userAuth == nil {
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeUserNotFound)
+	}
+	if userAuth.IsDisable {
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeUserDisabled)
+	}
+
+	roleIds, err := s.authRepo.GetRoleIdsByUserId(userAuth.ID)
+	if err != nil {
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
+	}
+
+	accessToken, newRefreshToken, err := jwt.GenerateTokenPair(conf.Secret, conf.Issuer, userAuth.ID, roleIds)
+	if err != nil {
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeTokenCreateErr)
+	}
+	if err := s.authRepo.SetToken(ctx, utils.MD5(accessToken), userAuth.ID, jwt.AccessTokenTTL); err != nil {
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeRedisOpError)
+	}
+	if err := s.authRepo.SetRefreshToken(ctx, utils.MD5(newRefreshToken), userAuth.ID, jwt.RefreshTokenTTL); err != nil {
+		return nil, pkgErrors.NewDefault(pkgErrors.CodeRedisOpError)
+	}
+
+	// 新 refresh token 写入成功后再删除旧的，避免中途失败导致两端同时失效
+	s.authRepo.DelRefreshToken(ctx, oldKey)
+
+	return &response.TokenVO{
+		Token:        accessToken,
+		RefreshToken: newRefreshToken,
+	}, nil
 }
 
 func (s *authService) GetUserAuthById(ctx context.Context, id int) (*entity.UserAuth, error) {
