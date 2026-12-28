@@ -54,7 +54,7 @@
 ## 4. 契约与数据模型
 
 - API 契约：沿用已有 swag 生成的 `gin-blog-server/docs/swagger.yaml`（`swagger.json` 同步），为 API 形状的权威来源（owner 2026-12-24 确认）。
-- 命令/事件：无 CLI；服务入口 `go run ./cmd -c ./configs/config.yml`（`gin-blog-server/cmd/main.go`）。注意 `Makefile` 的 `MAIN_PATH=cmd/server/main.go` 与实际入口不符（技术债）。
+- 命令/事件：无 CLI；服务入口 `go run ./cmd -c ./configs/config.yml`（`gin-blog-server/cmd/main.go`）。根目录 `Makefile` 的 build/test/vet 目标已指向 `gin-blog-server` 模块（`go build -C gin-blog-server`），`make build` 本地验证通过。
 - 数据模型：文章（article，软删除）、分类、标签、页面、评论、留言、用户、站点 `config` 键值（website_name / website_author / website_intro / website_notice 等）等，详见 `gin-blog-server/assets/gvb.sql` 与 `internal/model`。
 - 外部写：前台留言、评论、注册、发验证码邮件。
 - 敏感数据：管理员账号密码（JWT + session cookie）。服务端真实配置在 `gin-blog-server/configs/config.yml`（本地文件，已移出 git 跟踪并忽略，模板为 `config.yaml.example`）；2026-12-24 前该文件曾随公开仓库推送，含真实 MySQL 密码、JWT Secret、SMTP 授权码。旧提交历史已于 2026-12-24 重写并强制推送 main（旧对象可能仍在 GitHub 服务端缓存中按 SHA 可访问，待 GitHub GC）；凭据轮换仍待 owner。
@@ -66,4 +66,4 @@
 | 已外传凭据仍待 owner 轮换：MySQL 密码、JWT Secret、SMTP 授权码，并同步更新服务器 `config.yml`（仓库历史已于 2026-12-24 清理并强推 main） | 安全：凭据曾公开，删除文件/重写历史不等于作废 | owner | 尽快 |
 | 运行手册（RUNBOOK）待建立 | 运行责任与发布流程 | owner | — |
 | T-03 待 owner 决定项：SSH deploy key 复用已有或新建专用、后台 base 保持 `/admin` 或改根路径、CD 是否加 `production` environment 人工审批与路径过滤、回滚阈值与备份保留份数、公开仓库 Actions 日志可见性 | 运行责任与发布流程 | owner | — |
-| 前台/后台无自动化测试；README 为空；`Makefile` `MAIN_PATH` 错误 | 工程基线完善 | — | — |
+| 前台/后台无自动化测试；README 为空 | 工程基线完善 | — | — |

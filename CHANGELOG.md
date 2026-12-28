@@ -2,6 +2,11 @@
 
 <!-- 复制到采用本框架的产品项目根目录，按日期倒序记录 SPEC 基线变化。 -->
 
+## 2026-12-28
+
+- 工程基线：修复根目录 `Makefile` 的 `MAIN_PATH` 指向实际入口 `gin-blog-server/cmd/main.go`（build/test/vet 目标改用 `go -C gin-blog-server`），`make build` 本地验证通过（T-05）。
+- 治理文档：移除仓库根 `AGENTS.md`、`TASK.md`、`project-conventions.md`（T-05）。
+
 ## 2026-12-24
 
 - 初始化 SPEC 基线（AC-01 ~ AC-06）；采用 ai-dev-framework 框架文档（AGENTS.md、project-conventions.md、TASK.md）。
