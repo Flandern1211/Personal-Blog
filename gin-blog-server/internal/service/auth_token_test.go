@@ -91,7 +91,7 @@ func (f *fakeOnlineUserRepo) DelOnlineUser(_ context.Context, id int) error {
 	return nil
 }
 
-func bizCode(err error) int {
+func tokenBizCode(err error) int {
 	if be, ok := err.(*pkgErrors.BizError); ok {
 		return be.Code
 	}
@@ -138,12 +138,12 @@ func TestAuthServiceRefreshRotation(t *testing.T) {
 	if _, err := jwt.ParseAccessToken(g.Conf.JWT.Secret, res.Token); err != nil {
 		t.Fatalf("新 access token 校验失败: %v", err)
 	}
-	if _, err := svc.Refresh(context.Background(), res.Token); bizCode(err) != pkgErrors.CodeInvalidToken {
+	if _, err := svc.Refresh(context.Background(), res.Token); tokenBizCode(err) != pkgErrors.CodeInvalidToken {
 		t.Fatalf("用 access token 刷新应失败(CodeInvalidToken), got %v", err)
 	}
 
 	// 旧 refresh token 已被轮换失效，第二次刷新失败
-	if _, err := svc.Refresh(context.Background(), vo.RefreshToken); bizCode(err) != pkgErrors.CodeInvalidToken {
+	if _, err := svc.Refresh(context.Background(), vo.RefreshToken); tokenBizCode(err) != pkgErrors.CodeInvalidToken {
 		t.Fatalf("已轮换的旧 refresh token 刷新应失败, got %v", err)
 	}
 
@@ -169,7 +169,7 @@ func TestAuthServiceRefreshExpired(t *testing.T) {
 	repo := &fakeTokenRepo{}
 	svc := NewAuthService(repo, &fakeOnlineUserRepo{}).(*authService)
 
-	if _, err := svc.Refresh(context.Background(), expired); bizCode(err) != pkgErrors.CodeTokenExpired {
+	if _, err := svc.Refresh(context.Background(), expired); tokenBizCode(err) != pkgErrors.CodeTokenExpired {
 		t.Fatalf("过期 refresh token 应返回 CodeTokenExpired, got %v", err)
 	}
 }
@@ -203,7 +203,7 @@ func TestAuthServiceLogoutInvalidatesBothTokens(t *testing.T) {
 	if repo.TokenExists(context.Background(), utils.MD5(vo.Token)) {
 		t.Fatalf("退出后 access token 白名单应已删除")
 	}
-	if _, err := svc.Refresh(context.Background(), vo.RefreshToken); bizCode(err) != pkgErrors.CodeInvalidToken {
+	if _, err := svc.Refresh(context.Background(), vo.RefreshToken); tokenBizCode(err) != pkgErrors.CodeInvalidToken {
 		t.Fatalf("退出后 refresh token 应失效, got %v", err)
 	}
 }
