@@ -69,20 +69,66 @@ func (ctrl *AuthController) AdminLogin(c *gin.Context) {
 
 func (ctrl *AuthController) Logout(c *gin.Context) {
 	session := sessions.Default(c)
-	val := session.Get(global.CTX_USER_AUTH)
-	if authId, ok := val.(int); ok {
-		session.Delete(global.CTX_USER_AUTH)
-		session.Save()
-
-		tokenStr := ""
-		auth := c.Request.Header.Get("Authorization")
-		if strings.HasPrefix(auth, "Bearer ") {
-			tokenStr = auth[7:]
+	authId := 0
+	if val := session.Get(global.CTX_USER_AUTH); val != nil {
+		if id, ok := val.(int); ok {
+			authId = id
 		}
-		ctrl.svc.Logout(c.Request.Context(), authId, tokenStr)
+	}
+	session.Delete(global.CTX_USER_AUTH)
+	session.Save()
+
+	tokenStr := ""
+	auth := c.Request.Header.Get("Authorization")
+	if strings.HasPrefix(auth, "Bearer ") {
+		tokenStr = strings.TrimSpace(auth[7:])
 	}
 
+	refreshToken := c.Query("refresh_token")
+	if refreshToken == "" {
+		refreshToken = c.GetHeader("X-Refresh-Token")
+	}
+	if refreshToken == "" && c.Request.Body != nil {
+		var body struct {
+			RefreshToken string `json:"refresh_token"`
+		}
+		_ = c.ShouldBindJSON(&body)
+		refreshToken = body.RefreshToken
+	}
+
+	// 无论 session 是否存在都清理 Redis 中的 access / refresh token
+	_ = ctrl.svc.Logout(c.Request.Context(), authId, tokenStr, refreshToken)
+
 	response.Success(c, nil)
+}
+
+// Refresh 使用 refresh token 换取新的双 token
+func (ctrl *AuthController) Refresh(c *gin.Context) {
+	refreshToken := c.Query("refresh_token")
+	if refreshToken == "" {
+		var req request.RefreshTokenReq
+		if err := c.ShouldBindJSON(&req); err == nil {
+			refreshToken = req.RefreshToken
+		}
+	}
+	if refreshToken == "" {
+		auth := c.Request.Header.Get("Authorization")
+		if strings.HasPrefix(auth, "Bearer ") {
+			refreshToken = strings.TrimSpace(auth[7:])
+		}
+	}
+	if refreshToken == "" {
+		response.Error(c, errors.CodeInvalidToken, errors.GetMessage(errors.CodeInvalidToken))
+		return
+	}
+
+	vo, err := ctrl.svc.Refresh(c.Request.Context(), refreshToken)
+	if err != nil {
+		response.BizError(c, err)
+		return
+	}
+
+	response.Success(c, vo)
 }
 
 func (ctrl *AuthController) Register(c *gin.Context) {

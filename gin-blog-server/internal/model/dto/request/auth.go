@@ -1,5 +1,9 @@
 package request
 
+type RefreshTokenReq struct {
+	RefreshToken string `json:"refresh_token" binding:"required" validate:"required"`
+}
+
 type LoginReq struct {
 	Username string `json:"username" binding:"required" validate:"required"`
 	Password string `json:"password" binding:"required" validate:"required"`

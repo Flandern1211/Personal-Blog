@@ -53,6 +53,7 @@ async function handleLogin() {
     try {
       const resp = await api.login({ username, password })
       authStore.setToken(resp.data.token)
+      authStore.setRefreshToken(resp.data.refresh_token)
 
       await userStore.getUserInfo()
       await addDynamicRoutes()

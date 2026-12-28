@@ -5,7 +5,7 @@ import api from '@/api'
 export const useUserStore = defineStore('user', {
   persist: {
     key: 'gvb_blog_user',
-    paths: ['token'],
+    paths: ['token', 'refreshToken'],
   },
   state: () => ({
     userInfo: {
@@ -19,6 +19,7 @@ export const useUserStore = defineStore('user', {
       commentLikeSet: [],
     },
     token: null,
+    refreshToken: null,
   }),
   getters: {
     userId: state => state.userInfo.id ?? '',
@@ -34,12 +35,19 @@ export const useUserStore = defineStore('user', {
     setToken(token) {
       this.token = token
     },
+    setRefreshToken(refreshToken) {
+      this.refreshToken = refreshToken
+    },
     resetLoginState() {
       this.$reset()
     },
     async logout() {
-      await api.logout()
-      this.$reset()
+      try {
+        await api.logout(this.refreshToken, this.token)
+      }
+      finally {
+        this.$reset()
+      }
     },
     async getUserInfo() {
       if (!this.token) {

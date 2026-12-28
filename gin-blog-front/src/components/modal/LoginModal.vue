@@ -35,6 +35,7 @@ async function handleLogin() {
     const resp = await api.login({ username, password })
     window.$notify?.success('登录成功!')
     userStore.setToken(resp.data.token)
+    userStore.setRefreshToken(resp.data.refresh_token)
     // 加载用户信息, 更新 pinia 中信息, 刷新页面
     await userStore.getUserInfo()
     // 清空表单

@@ -3,7 +3,7 @@ import { baseRequest, request } from '@/utils/http'
 export default {
   login: (data = {}) => baseRequest.post('/login', data),
   register: (data = {}) => baseRequest.post('/register', data),
-  logout: () => baseRequest.get('/logout'),
+  logout: (refreshToken, token) => baseRequest.get('/logout', { params: refreshToken ? { refresh_token: refreshToken } : {}, headers: token ? { Authorization: `Bearer ${token}` } : {} }),
   /** 发送邮箱验证码 */
   sendCode: (data = {}) => baseRequest.post('/code', data),
   /** 忘记密码：邮箱验证码重置密码 */
