@@ -3,7 +3,9 @@
 # 变量定义
 APP_NAME=blog-api
 BUILD_DIR=bin
-MAIN_PATH=cmd/server/main.go
+# Go 服务模块目录与实际入口（gin-blog-server 为独立 Go module）
+SERVER_DIR=gin-blog-server
+MAIN_PATH=./cmd/main.go
 
 # Go 参数
 GOCMD=go
@@ -19,23 +21,23 @@ all: clean build
 build:
 	@echo "Building $(APP_NAME)..."
 	@mkdir -p $(BUILD_DIR)
-	$(GOBUILD) -o $(BUILD_DIR)/$(APP_NAME).exe $(MAIN_PATH)
+	$(GOBUILD) -C $(SERVER_DIR) -o ../$(BUILD_DIR)/$(APP_NAME).exe $(MAIN_PATH)
 	@echo "Build complete: $(BUILD_DIR)/$(APP_NAME).exe"
 
 ## run: 运行项目
 run:
 	@echo "Running $(APP_NAME)..."
-	$(GORUN) $(MAIN_PATH)
+	$(GORUN) -C $(SERVER_DIR) $(MAIN_PATH)
 
 ## test: 运行测试
 test:
 	@echo "Running tests..."
-	$(GOTEST) -v ./...
+	$(GOTEST) -C $(SERVER_DIR) -v ./...
 
 ## test-coverage: 运行测试并生成覆盖率报告
 test-coverage:
 	@echo "Running tests with coverage..."
-	$(GOTEST) -v -coverprofile=coverage.out ./...
+	$(GOTEST) -C $(SERVER_DIR) -v -coverprofile=coverage.out ./...
 	$(GOCMD) tool cover -html=coverage.out -o coverage.html
 	@echo "Coverage report generated: coverage.html"
 
@@ -60,12 +62,12 @@ migrate:
 ## fmt: 格式化代码
 fmt:
 	@echo "Formatting code..."
-	$(GOCMD) fmt ./...
+	$(GOCMD) fmt -C $(SERVER_DIR) ./...
 
 ## vet: 代码静态检查
 vet:
 	@echo "Running go vet..."
-	$(GOCMD) vet ./...
+	$(GOCMD) vet -C $(SERVER_DIR) ./...
 
 ## lint: 代码检查（需要安装 golangci-lint）
 lint:
