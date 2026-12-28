@@ -272,7 +272,17 @@ func (s *authService) ResetPassword(ctx context.Context, req request.ResetPasswo
 func (s *authService) Register(ctx context.Context, req request.RegisterReq) error {
 	req.Email = utils.Format(req.Email)
 
-	_, err := s.authRepo.GetUserAuthInfoByName(req.Email)
+	// 用户名查重：用户名（登录名）与邮箱都必须未被占用
+	_, err := s.authRepo.GetUserAuthInfoByName(req.Username)
+	if err != nil {
+		if !errors.Is(err, repository.ErrRecordNotFound) {
+			return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
+		}
+	} else {
+		return pkgErrors.NewDefault(pkgErrors.CodeUserAlreadyExists)
+	}
+
+	_, err = s.authRepo.GetUserAuthByEmail(req.Email)
 	if err != nil {
 		if !errors.Is(err, repository.ErrRecordNotFound) {
 			return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
@@ -291,7 +301,8 @@ func (s *authService) Register(ctx context.Context, req request.RegisterReq) err
 	}
 	s.authRepo.DelEmailCode(ctx, req.Email)
 
-	_, _, _, err = s.authRepo.CreateNewUser(req.Email, req.Email, req.Password)
+	// 用户名作为登录名，邮箱存入 user_info
+	_, _, _, err = s.authRepo.CreateNewUser(req.Username, req.Email, req.Password)
 	if err != nil {
 		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
 	}

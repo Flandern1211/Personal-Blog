@@ -10,6 +10,7 @@ type LoginReq struct {
 }
 
 type RegisterReq struct {
+	Username string `json:"username" binding:"required,min=2,max=20" validate:"required,min=2,max=20"`
 	Email    string `json:"email" binding:"required" validate:"required,email"`
 	Password string `json:"password" binding:"required,min=4,max=20" validate:"required,min=4,max=20"`
 	Code     string `json:"code" binding:"required" validate:"required"`

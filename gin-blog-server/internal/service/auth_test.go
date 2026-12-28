@@ -34,7 +34,7 @@ type fakeCodeEntry struct {
 
 func (f *fakeCodeAuthRepo) GetUserAuthByEmail(email string) (*entity.UserAuth, error) {
 	for _, u := range f.users {
-		if strings.EqualFold(u.Username, email) {
+		if strings.EqualFold(u.Username, email) || (u.UserInfo != nil && strings.EqualFold(u.UserInfo.Email, email)) {
 			return u, nil
 		}
 	}
@@ -266,7 +266,7 @@ func TestAC07_ResetPasswordUnknownEmailNotLeaked(t *testing.T) {
 	assert.NotEqual(t, ar.users[existingEmail].Password, "")
 }
 
-// # AC-10 未注册邮箱注册不得误报“已注册”，验证码正确时成功创建并可用新密码登录校验；已注册邮箱返回 6104
+// # AC-10/AC-11 未注册邮箱注册不得误报“已注册”；username 作为登录名；已注册邮箱 6104、用户名重复 6103
 func TestAuthServiceRegisterNewEmail(t *testing.T) {
 	ar := &fakeCodeAuthRepo{
 		users:   map[string]*entity.UserAuth{},
@@ -279,21 +279,31 @@ func TestAuthServiceRegisterNewEmail(t *testing.T) {
 	ctx := context.Background()
 
 	email := "fresh@example.com"
+	username := "Flandern"
 	code := "246810"
 	passA := "my-pass-123"
 	passB := "other-pass-123"
 	require.NoError(t, ar.SetEmailCode(ctx, email, code, emailCodeTTL))
 
-	// 未注册邮箱：应成功注册而非误报 CodeEmailExist
-	err := svc.Register(ctx, request.RegisterReq{Email: email, Password: passA, Code: code})
+	// 未注册邮箱：应成功注册，登录名为用户填的 username
+	err := svc.Register(ctx, request.RegisterReq{Username: username, Email: email, Password: passA, Code: code})
 	assert.NoError(t, err, "未注册邮箱不应误报已注册")
-	require.Contains(t, ar.users, email)
-	assert.True(t, utils.BcryptCheck(passA, ar.users[email].Password))
+	require.Contains(t, ar.users, username)
+	assert.Equal(t, email, ar.users[username].UserInfo.Email)
+	assert.True(t, utils.BcryptCheck(passA, ar.users[username].Password))
 
-	// 已注册邮箱 + 正确验证码：应返回 6104
+	// 已注册邮箱：返回 6104
 	require.NoError(t, ar.SetEmailCode(ctx, email, code, emailCodeTTL))
-	err2 := svc.Register(ctx, request.RegisterReq{Email: email, Password: passB, Code: code})
+	err2 := svc.Register(ctx, request.RegisterReq{Username: "other-user", Email: email, Password: passB, Code: code})
 	be, ok := err2.(*pkgErrors.BizError)
 	require.True(t, ok)
 	assert.Equal(t, pkgErrors.CodeEmailExist, be.Code)
+
+	// 已占用用户名：返回 6103
+	otherEmail := "other@example.com"
+	require.NoError(t, ar.SetEmailCode(ctx, otherEmail, code, emailCodeTTL))
+	err3 := svc.Register(ctx, request.RegisterReq{Username: username, Email: otherEmail, Password: passB, Code: code})
+	be3, ok3 := err3.(*pkgErrors.BizError)
+	require.True(t, ok3)
+	assert.Equal(t, pkgErrors.CodeUserAlreadyExists, be3.Code)
 }
