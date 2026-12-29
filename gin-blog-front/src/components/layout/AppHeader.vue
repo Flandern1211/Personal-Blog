@@ -59,7 +59,8 @@ async function logout() {
   <Transition name="slide-fade" appear>
     <div v-if="barShow" :class="navClass" class="fixed inset-x-0 top-0 z-11 h-[60px] flex items-center justify-between px-4 py-2 lg:hidden">
       <!-- 左上角标题 -->
-      <RouterLink to="/" class="text-[18px] font-bold">
+      <RouterLink to="/" class="flex items-center gap-2 text-[18px] font-bold">
+        <img src="/flandern-logo-32.png" alt="logo" class="h-7 w-7 rounded-full">
         {{ appStore.blogConfig.website_author }}
       </RouterLink>
       <!-- 右上角图标 -->
@@ -80,7 +81,8 @@ async function logout() {
     <div v-if="barShow" :class="navClass" class="fixed inset-x-0 top-0 z-11 hidden h-[60px] lg:block">
       <div class="h-full flex items-center justify-between px-9">
         <!-- 左上角标题 -->
-        <RouterLink to="/" class="text-xl font-bold">
+        <RouterLink to="/" class="flex items-center gap-2 text-xl font-bold">
+          <img src="/flandern-logo-32.png" alt="logo" class="h-8 w-8 rounded-full">
           {{ appStore.blogConfig.website_author }}
         </RouterLink>
         <!-- 右上角菜单 -->
