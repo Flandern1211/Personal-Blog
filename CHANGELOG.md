@@ -4,6 +4,7 @@
 
 ## 2026-12-28
 
+- 新增：后台用户列表支持删除用户（AC-12，软删除 + 角色绑定/在线状态清理 + superadmin 与自身保护），owner 2026-12-28 对话确认。
 - 修复：注册时后端丢弃前端传入的 `username`、用邮箱充当登录名（导致用户按填写的用户名登录失败）；改为 `username` 作登录名、邮箱写入 `user_info.email`，增加用户名/邮箱查重并新增 AC-11。
 - 分层整改：仓储层新增统一哨兵错误 `repository.ErrRecordNotFound` 屏蔽底层 GORM 细节，`service` 层移除全部 `gorm` import 仅依赖 `repository` 抽象（同步修正 AC-10 描述）。
 - 修复：注册接口误把所有未注册邮箱判为已注册（6104）的问题（GORM 未命中返回非 nil 空结构体指针，service 改为 `err == nil` 才判已存在，仓储层未命中统一返回 `nil`），补充回归测试并新增 AC-10。
