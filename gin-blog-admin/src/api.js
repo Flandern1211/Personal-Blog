@@ -53,6 +53,7 @@ export default {
     id,
     is_disable,
   }),
+  deleteUser: id => request.delete(`/user/${id}`), // 删除用户（软删除）
   getOnlineUsers: (params = { keyword: '' }) => request.get('/user/online', { params }), // 在线用户列表
   forceOfflineUser: id => request.post(`/user/offline/${id}`), // 强制离线
 

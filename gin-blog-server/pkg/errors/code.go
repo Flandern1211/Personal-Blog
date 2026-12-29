@@ -59,6 +59,8 @@ const (
 	CodeResourceHasChildren = 6004
 	CodeMenuUsedByRole      = 6007
 	CodeMenuHasChildren     = 6008
+	CodeDeleteSuperAdmin    = 1210
+	CodeDeleteSelf          = 1211
 )
 
 // 错误码对应的文本消息
@@ -107,6 +109,8 @@ var codeMessages = map[int]string{
 	CodeResourceHasChildren: "该资源下存在子资源，无法删除",
 	CodeMenuUsedByRole:      "该菜单正在被角色使用，无法删除",
 	CodeMenuHasChildren:     "该菜单下存在子菜单，无法删除",
+	CodeDeleteSuperAdmin:    "超级管理员不允许被删除",
+	CodeDeleteSelf:          "不能删除当前登录账号",
 }
 
 // GetMessage 获取错误码对应的文本消息

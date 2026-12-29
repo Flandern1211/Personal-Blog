@@ -12,7 +12,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
 )
 
 type UserService interface {
@@ -20,6 +19,7 @@ type UserService interface {
 	UpdateCurrent(ctx context.Context, authId int, req request.UpdateCurrentUserReq) error
 	Update(ctx context.Context, req request.UpdateUserReq) error
 	UpdateDisable(ctx context.Context, req request.UpdateUserDisableReq) error
+	DeleteUser(ctx context.Context, currentAuthId, targetUserId int) error
 	GetList(ctx context.Context, query request.UserQuery) ([]response.UserVO, int64, error)
 	GetOnlineList(ctx context.Context, keyword string) ([]*entity.UserAuth, error)
 	ForceOffline(ctx context.Context, currentAuthId, targetUserId int) error
@@ -78,6 +78,43 @@ func (s *userService) UpdateDisable(ctx context.Context, req request.UpdateUserD
 	return nil
 }
 
+func (s *userService) DeleteUser(ctx context.Context, currentAuthId, targetUserId int) error {
+	if targetUserId <= 0 || currentAuthId <= 0 {
+		return pkgErrors.NewDefault(pkgErrors.CodeBadRequest)
+	}
+	if currentAuthId == targetUserId {
+		return pkgErrors.NewDefault(pkgErrors.CodeDeleteSelf)
+	}
+
+	userAuth, err := s.userRepo.GetInfoById(targetUserId)
+	if err != nil {
+		if errors.Is(err, repository.ErrRecordNotFound) {
+			return pkgErrors.NewDefault(pkgErrors.CodeUserNotFound)
+		}
+		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
+	}
+	if userAuth == nil {
+		return pkgErrors.NewDefault(pkgErrors.CodeUserNotFound)
+	}
+	if userAuth.IsSuper {
+		return pkgErrors.NewDefault(pkgErrors.CodeDeleteSuperAdmin)
+	}
+
+	if err := s.userRepo.DeleteUser(targetUserId); err != nil {
+		if errors.Is(err, repository.ErrRecordNotFound) {
+			return pkgErrors.NewDefault(pkgErrors.CodeUserNotFound)
+		}
+		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
+	}
+
+	// 联动清理 Redis 在线状态、强制下线标记与 token 白名单（与 UpdateDisable 一致）
+	s.userRepo.DelOnlineUser(ctx, targetUserId)
+	s.userRepo.SetOfflineMark(ctx, targetUserId, time.Hour)
+	s.userRepo.DelUserTokenWhitelist(ctx, targetUserId)
+
+	return nil
+}
+
 func (s *userService) GetList(ctx context.Context, query request.UserQuery) ([]response.UserVO, int64, error) {
 	list, total, err := s.userRepo.GetList(query.GetPage(), query.GetSize(), query.LoginType, query.Nickname, query.Username)
 	if err != nil {
@@ -97,6 +134,7 @@ func (s *userService) GetList(ctx context.Context, query request.UserQuery) ([]r
 			CreatedAt:     user.CreatedAt,
 			LastLoginTime: user.LastLoginTime,
 			IsDisable:     user.IsDisable,
+			IsSuper:       user.IsSuper,
 		})
 	}
 	return res, total, nil
