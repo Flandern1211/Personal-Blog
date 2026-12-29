@@ -151,3 +151,24 @@ func (ctrl *UserController) ForceOffline(c *gin.Context) {
 	}
 	response.Success(c, nil)
 }
+
+// Delete 后台删除用户（软删除）
+func (ctrl *UserController) Delete(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		response.Error(c, errors.CodeRequestError, errors.GetMessage(errors.CodeRequestError))
+		return
+	}
+
+	authId := middleware.GetUserID(c)
+	if authId == 0 {
+		response.Error(c, errors.CodeNoLogin, errors.GetMessage(errors.CodeNoLogin))
+		return
+	}
+
+	if err := ctrl.svc.DeleteUser(c.Request.Context(), authId, id); err != nil {
+		response.BizError(c, err)
+		return
+	}
+	response.Success(c, nil)
+}

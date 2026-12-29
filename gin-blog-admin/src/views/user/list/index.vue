@@ -170,7 +170,7 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
-    width: 60,
+    width: 110,
     align: 'center',
     fixed: 'right',
     render(row) {
@@ -189,6 +189,21 @@ const columns = [
           },
           {
             default: () => '编辑',
+            icon: () => h('i', { class: 'i-material-symbols:edit-outline' }),
+          },
+        ),
+        h(
+          NButton,
+          {
+            size: 'small',
+            type: 'error',
+            style: 'margin-left: 8px;',
+            disabled: !!row.is_super,
+            loading: !!row.publishing,
+            onClick: () => handleDeleteUser(row),
+          },
+          {
+            default: () => '删除',
             icon: () => h('i', { class: 'i-material-symbols:delete-outline' }),
           },
         ),
@@ -216,6 +231,33 @@ async function handleUpdateDisable(row) {
   finally {
     row.publishing = false
   }
+}
+
+// 删除用户：NDialog 二次确认后调用删除接口
+function handleDeleteUser(row) {
+  if (!row.id || row.publishing) {
+    return
+  }
+  window.$dialog.confirm({
+    title: '删除用户',
+    content: `确定删除用户「${row.info?.nickname || row.id}」吗？`,
+    confirm: async () => {
+      row.publishing = true
+      try {
+        const data = await api.deleteUser(row.id)
+        if (data?.code === 0) {
+          window.$message?.success('删除成功')
+          $table.value?.handleSearch()
+        }
+      }
+      catch (err) {
+        console.error(err)
+      }
+      finally {
+        row.publishing = false
+      }
+    },
+  })
 }
 </script>
 

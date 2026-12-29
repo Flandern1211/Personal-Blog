@@ -50,7 +50,7 @@ func NewAuthRepository(db *gorm.DB, rdb *redis.Client) AuthRepository {
 
 func (r *authRepository) GetUserAuthInfoByName(username string) (*entity.UserAuth, error) {
 	var userAuth entity.UserAuth
-	if err := r.db.Where("username = ?", username).First(&userAuth).Error; err != nil {
+	if err := r.db.Where("username = ? AND deleted_at IS NULL", username).First(&userAuth).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrRecordNotFound
 		}
@@ -61,7 +61,7 @@ func (r *authRepository) GetUserAuthInfoByName(username string) (*entity.UserAut
 
 func (r *authRepository) GetUserInfoById(id int) (*entity.UserInfo, error) {
 	var userInfo entity.UserInfo
-	if err := r.db.First(&userInfo, id).Error; err != nil {
+	if err := r.db.Where("deleted_at IS NULL").First(&userInfo, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrRecordNotFound
 		}
@@ -86,7 +86,7 @@ func (r *authRepository) UpdateUserLoginInfo(userId int, ipAddress, ipSource str
 
 func (r *authRepository) CreateNewUser(username, email, password string) (*entity.UserAuth, *entity.UserInfo, *entity.UserAuthRole, error) {
 	var num int64
-	r.db.Model(&entity.UserInfo{}).Count(&num)
+	r.db.Model(&entity.UserInfo{}).Where("deleted_at IS NULL").Count(&num)
 	number := strconv.FormatInt(num, 10)
 
 	userInfo := &entity.UserInfo{
@@ -129,13 +129,20 @@ func (r *authRepository) CreateNewUser(username, email, password string) (*entit
 
 func (r *authRepository) GetUserAuthInfoById(id int) (*entity.UserAuth, error) {
 	var userAuth entity.UserAuth
-	err := r.db.Preload("Roles").Preload("UserInfo").First(&userAuth, id).Error
-	return &userAuth, err
+	err := r.db.Preload("Roles").Preload("UserInfo").Where("user_auth.deleted_at IS NULL").First(&userAuth, id).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, err
+	}
+	return &userAuth, nil
 }
 
 func (r *authRepository) GetUserAuthByEmail(email string) (*entity.UserAuth, error) {
 	var userAuth entity.UserAuth
-	err := r.db.Joins("JOIN user_info ON user_info.id = user_auth.user_info_id").
+	err := r.db.Joins("JOIN user_info ON user_info.id = user_auth.user_info_id AND user_info.deleted_at IS NULL").
+		Where("user_auth.deleted_at IS NULL").
 		Where("user_info.email = ? OR user_auth.username = ?", email, email).
 		First(&userAuth).Error
 	if err != nil {

@@ -22,4 +22,5 @@ type UserVO struct {
 	CreatedAt     time.Time        `json:"created_at"`
 	LastLoginTime *time.Time       `json:"last_login_time"`
 	IsDisable     bool             `json:"is_disable"`
+	IsSuper       bool             `json:"is_super"`
 }
