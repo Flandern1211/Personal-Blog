@@ -301,8 +301,13 @@ func (s *authService) Register(ctx context.Context, req request.RegisterReq) err
 	}
 	s.authRepo.DelEmailCode(ctx, req.Email)
 
-	// 用户名作为登录名，邮箱存入 user_info
-	_, _, _, err = s.authRepo.CreateNewUser(req.Username, req.Email, req.Password)
+	// 密码入库前必须 bcrypt 加密（明文入库会导致登录 BcryptCheck 失败）
+	hashedPassword, err := utils.BcryptHash(req.Password)
+	if err != nil {
+		return pkgErrors.NewDefault(pkgErrors.CodeInternalError)
+	}
+	// 用户名作为登录名与默认昵称，邮箱存入 user_info
+	_, _, _, err = s.authRepo.CreateNewUser(req.Username, req.Email, hashedPassword)
 	if err != nil {
 		return pkgErrors.NewDefault(pkgErrors.CodeDbOpError)
 	}

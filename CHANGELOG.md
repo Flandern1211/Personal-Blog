@@ -8,6 +8,7 @@
 
 ## 2026-12-28
 
+- 修复：删除用户时给 email（varchar(50)）追加过长后缀触发 MySQL Error 1406（改为 username 用紧凑 `deleted_<id>` 占位、email 保留原值置 deleted_at）；修复注册密码明文入库导致新用户无法登录（service 层入库前 bcrypt 加密）；默认昵称改为用户名（同步 AC-11/AC-12 验收说明）。
 - 新增：后台用户列表支持删除用户（AC-12，软删除 + 角色绑定/在线状态清理 + superadmin 与自身保护），owner 2026-12-28 对话确认。
 - 修复：注册时后端丢弃前端传入的 `username`、用邮箱充当登录名（导致用户按填写的用户名登录失败）；改为 `username` 作登录名、邮箱写入 `user_info.email`，增加用户名/邮箱查重并新增 AC-11。
 - 分层整改：仓储层新增统一哨兵错误 `repository.ErrRecordNotFound` 屏蔽底层 GORM 细节，`service` 层移除全部 `gorm` import 仅依赖 `repository` 抽象（同步修正 AC-10 描述）。

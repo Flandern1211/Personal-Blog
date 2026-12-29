@@ -126,25 +126,16 @@ func (r *userRepository) DeleteUser(id int) error {
 		}
 
 		now := time.Now()
-		suffix := fmt.Sprintf("_deleted_%d_%d", id, now.UnixNano())
+		// username 列 varchar(50) 且 unique：用紧凑占位释放用户名；email 列 varchar(50) 非唯一，保留原值便于审计
+		placeholder := fmt.Sprintf("deleted_%d", userAuth.ID)
 
 		// entity.Model.DeletedAt 为 *time.Time（非 gorm.DeletedAt），需显式更新 deleted_at 列，
 		// 不能调用 tx.Delete（会物理删除行，破坏评论对用户昵称/头像的关联展示）
 		if userAuth.UserInfoId > 0 {
-			var userInfo entity.UserInfo
-			if err := tx.Where("deleted_at IS NULL").First(&userInfo, userAuth.UserInfoId).Error; err != nil {
-				if !errors.Is(err, gorm.ErrRecordNotFound) {
-					return err
-				}
-			} else {
-				if err := tx.Model(&entity.UserInfo{}).
-					Where("id = ?", userInfo.ID).
-					Updates(map[string]interface{}{
-						"email":      userInfo.Email + suffix,
-						"deleted_at": now,
-					}).Error; err != nil {
-					return err
-				}
+			if err := tx.Model(&entity.UserInfo{}).
+				Where("id = ?", userAuth.UserInfoId).
+				Update("deleted_at", now).Error; err != nil {
+				return err
 			}
 		}
 
@@ -155,7 +146,7 @@ func (r *userRepository) DeleteUser(id int) error {
 		return tx.Model(&entity.UserAuth{}).
 			Where("id = ?", userAuth.ID).
 			Updates(map[string]interface{}{
-				"username":   userAuth.Username + suffix,
+				"username":   placeholder,
 				"deleted_at": now,
 			}).Error
 	})

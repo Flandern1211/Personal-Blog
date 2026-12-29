@@ -46,11 +46,8 @@ func (f *fakeCodeAuthRepo) CreateNewUser(username, email, password string) (*ent
 	info.ID = len(f.users) + 100
 	ua := &entity.UserAuth{Username: username, UserInfoId: info.ID, UserInfo: info}
 	ua.ID = len(f.users) + 1
-	h, err := utils.BcryptHash(password)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	ua.Password = h
+	// service 层负责 bcrypt 加密后再传仓储，mock 原样保存（与真实仓储一致）
+	ua.Password = password
 	f.users[username] = ua
 	return ua, info, nil, nil
 }

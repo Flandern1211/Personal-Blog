@@ -85,15 +85,12 @@ func (r *authRepository) UpdateUserLoginInfo(userId int, ipAddress, ipSource str
 }
 
 func (r *authRepository) CreateNewUser(username, email, password string) (*entity.UserAuth, *entity.UserInfo, *entity.UserAuthRole, error) {
-	var num int64
-	r.db.Model(&entity.UserInfo{}).Where("deleted_at IS NULL").Count(&num)
-	number := strconv.FormatInt(num, 10)
 
 	userInfo := &entity.UserInfo{
 		Email:    email,
-		Nickname: "游客" + number,
+		Nickname: username,
 		Avatar:   "https://www.bing.com/rp/ar_9isCNU2Q-VG1yEDDHnx8HAFQ.png",
-		Intro:    "我是这个程序的第" + number + "个用户",
+		Intro:    "我是这个博客的用户",
 	}
 
 	var userAuth *entity.UserAuth
